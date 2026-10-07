@@ -1,35 +1,25 @@
-import { Tabs } from 'expo-router';
+import { Tabs } from 'expo-router/js-tabs';
 import React from 'react';
 
-import { HapticTab } from '@/components/haptic-tab';
-import { IconSymbol } from '@/components/ui/icon-symbol';
-import { Colors } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
+import { TabBar } from '@/components/edition/tab-bar';
+import { usePalette } from '@/hooks/use-palette';
 
 export default function TabLayout() {
-  const colorScheme = useColorScheme();
+  const palette = usePalette();
 
   return (
     <Tabs
+      tabBar={(props) => <TabBar {...props} />}
       screenOptions={{
-        tabBarActiveTintColor: Colors[colorScheme ?? 'light'].tint,
         headerShown: false,
-        tabBarButton: HapticTab,
-      }}>
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: 'Home',
-          tabBarIcon: ({ color }) => <IconSymbol size={28} name="house.fill" color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="explore"
-        options={{
-          title: 'Explore',
-          tabBarIcon: ({ color }) => <IconSymbol size={28} name="paperplane.fill" color={color} />,
-        }}
-      />
+        animation: 'fade',
+        sceneStyle: { backgroundColor: palette.paper },
+      }}
+    >
+      <Tabs.Screen name="index" options={{ title: 'Capa' }} />
+      <Tabs.Screen name="previsao" options={{ title: '48 horas' }} />
+      <Tabs.Screen name="arquivo" options={{ title: 'Arquivo' }} />
+      <Tabs.Screen name="cidades" options={{ title: 'Cidades' }} />
     </Tabs>
   );
 }

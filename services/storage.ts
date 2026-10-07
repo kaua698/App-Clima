@@ -1,0 +1,39 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+import type { Place, WeatherBundle } from '@/types/weather';
+
+const KEYS = {
+  favorites: 'appclima:favorites',
+  selected: 'appclima:selected',
+  cache: (id: string) => `appclima:cache:${id}`,
+};
+
+async function readJson<T>(key: string): Promise<T | null> {
+  try {
+    const raw = await AsyncStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function writeJson(key: string, value: unknown) {
+  try {
+    await AsyncStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Sem espaço ou armazenamento indisponível: o app segue sem cache
+  }
+}
+
+export const storage = {
+  getFavorites: async () => (await readJson<Place[]>(KEYS.favorites)) ?? [],
+  setFavorites: (places: Place[]) => writeJson(KEYS.favorites, places),
+
+  // Lugar escolhido por último (null = localização atual)
+  getSelected: () => readJson<Place>(KEYS.selected),
+  setSelected: (place: Place | null) =>
+    place && !place.isCurrent ? writeJson(KEYS.selected, place) : AsyncStorage.removeItem(KEYS.selected).catch(() => {}),
+
+  getCache: (placeId: string) => readJson<WeatherBundle>(KEYS.cache(placeId)),
+  setCache: (bundle: WeatherBundle) => writeJson(KEYS.cache(bundle.place.id), bundle),
+};
