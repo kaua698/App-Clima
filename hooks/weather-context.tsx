@@ -2,7 +2,7 @@ import * as Location from 'expo-location';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { fetchAirQuality, fetchForecast, WeatherError } from '@/services/open-meteo';
+import { fetchAirQuality, fetchForecast, fetchIpLocation, WeatherError } from '@/services/open-meteo';
 import { storage } from '@/services/storage';
 import type { Place, WeatherBundle } from '@/types/weather';
 
@@ -18,6 +18,8 @@ type WeatherContextValue = {
   refreshing: boolean;
   locating: boolean;
   locationDenied: boolean;
+  // true quando a localização veio do IP da rede e não do GPS
+  approximate: boolean;
   favorites: Place[];
   selectPlace: (place: Place) => void;
   locateMe: () => Promise<boolean>;
@@ -39,7 +41,9 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   ]);
 }
 
-async function resolveCurrentPlace(): Promise<Place | null> {
+type Located = { place: Place; approximate: boolean };
+
+async function resolveGps(): Promise<Place | null> {
   const perm = await Location.requestForegroundPermissionsAsync();
   if (perm.status !== 'granted') return null;
 
@@ -62,6 +66,19 @@ async function resolveCurrentPlace(): Promise<Place | null> {
   return { id: 'current', name, admin1, latitude, longitude, isCurrent: true };
 }
 
+// GPS primeiro; se estiver negado, desligado ou travar, usa o IP da rede (aproximado)
+async function resolveCurrentPlace(): Promise<Located | null> {
+  
+  try {
+    const gps = await resolveGps();
+    if (gps) return { place: gps, approximate: false };
+  } catch {}
+
+  const byIp = await fetchIpLocation().catch(() => null);
+  if (byIp) return { place: byIp, approximate: true };
+  return null;
+}
+
 export function WeatherProvider({ children }: { children: React.ReactNode }) {
   const [place, setPlace] = useState<Place | null>(null);
   const [bundle, setBundle] = useState<WeatherBundle | null>(null);
@@ -71,6 +88,7 @@ export function WeatherProvider({ children }: { children: React.ReactNode }) {
   const [refreshing, setRefreshing] = useState(false);
   const [locating, setLocating] = useState(false);
   const [locationDenied, setLocationDenied] = useState(false);
+  const [approximate, setApproximate] = useState(false);
   const [favorites, setFavorites] = useState<Place[]>([]);
 
   // Só a resposta da última troca de cidade é aplicada
@@ -125,14 +143,15 @@ export function WeatherProvider({ children }: { children: React.ReactNode }) {
   const locateMe = useCallback(async () => {
     setLocating(true);
     try {
-      const current = await resolveCurrentPlace();
-      if (!current) {
+      const found = await resolveCurrentPlace();
+      if (!found) {
         setLocationDenied(true);
         return false;
       }
       setLocationDenied(false);
+      setApproximate(found.approximate);
       storage.setSelected(null);
-      await load(current, 'switch');
+      await load(found.place, 'switch');
       return true;
     } catch {
       return false;
@@ -207,6 +226,7 @@ export function WeatherProvider({ children }: { children: React.ReactNode }) {
       refreshing,
       locating,
       locationDenied,
+      approximate,
       favorites,
       selectPlace,
       locateMe,
@@ -214,7 +234,7 @@ export function WeatherProvider({ children }: { children: React.ReactNode }) {
       toggleFavorite,
       isFavorite,
     }),
-    [place, bundle, status, error, stale, refreshing, locating, locationDenied, favorites, selectPlace, locateMe, refresh, toggleFavorite, isFavorite],
+    [place, bundle, status, error, stale, refreshing, locating, locationDenied, approximate, favorites, selectPlace, locateMe, refresh, toggleFavorite, isFavorite],
   );
 
   return <WeatherContext.Provider value={value}>{children}</WeatherContext.Provider>;

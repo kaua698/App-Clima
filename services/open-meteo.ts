@@ -291,3 +291,30 @@ export async function fetchSameDayHistory(place: Place, date: string, years = 5,
   if (days.length === 0) throw new WeatherError('Não foi possível carregar o histórico agora.');
   return days;
 }
+
+// Localização aproximada pelo IP da rede (sem chave). Serve de reserva quando o GPS
+// está negado, desligado ou demora: funciona em qualquer lugar com internet.
+export async function fetchIpLocation(signal?: AbortSignal): Promise<Place | null> {
+  type IpWho = { success?: boolean; latitude?: number; longitude?: number; city?: string; region?: string; country?: string };
+  type IpApi = { latitude?: number; longitude?: number; city?: string; region?: string; country_name?: string; error?: boolean };
+
+  const toPlace = (lat?: number, lon?: number, city?: string, region?: string, country?: string): Place | null =>
+    typeof lat === 'number' && typeof lon === 'number'
+      ? { id: 'current', name: city || 'Minha localização', admin1: region, country, latitude: lat, longitude: lon, isCurrent: true }
+      : null;
+
+  try {
+    const a = await getJson<IpWho>('https://ipwho.is/?fields=success,latitude,longitude,city,region,country', signal);
+    if (a.success !== false) {
+      const place = toPlace(a.latitude, a.longitude, a.city, a.region, a.country);
+      if (place) return place;
+    }
+  } catch {}
+
+  try {
+    const b = await getJson<IpApi>('https://ipapi.co/json/', signal);
+    if (!b.error) return toPlace(b.latitude, b.longitude, b.city, b.region, b.country_name);
+  } catch {}
+
+  return null;
+}

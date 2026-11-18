@@ -1,10 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import type { Place, WeatherBundle } from '@/types/weather';
+import type { HistoryDay, Place, WeatherBundle } from '@/types/weather';
 
 const KEYS = {
   favorites: 'appclima:favorites',
   selected: 'appclima:selected',
+  history: (id: string, date: string) => `appclima:history:${id}:${date}`,
   cache: (id: string) => `appclima:cache:${id}`,
 };
 
@@ -36,4 +37,8 @@ export const storage = {
 
   getCache: (placeId: string) => readJson<WeatherBundle>(KEYS.cache(placeId)),
   setCache: (bundle: WeatherBundle) => writeJson(KEYS.cache(bundle.place.id), bundle),
+
+  // Histórico do mesmo dia (não muda com o tempo, então serve offline)
+  getHistory: (placeId: string, date: string) => readJson<HistoryDay[]>(KEYS.history(placeId, date)),
+  setHistory: (placeId: string, date: string, days: HistoryDay[]) => writeJson(KEYS.history(placeId, date), days),
 };

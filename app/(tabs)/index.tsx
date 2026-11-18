@@ -29,7 +29,7 @@ export default function CoverScreen() {
   const palette = usePalette();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { bundle, place, status, error, stale, refreshing, refresh, favorites, selectPlace, locateMe, locationDenied, locating } =
+  const { bundle, place, status, error, stale, refreshing, refresh, favorites, selectPlace, locateMe, locationDenied, locating, approximate } =
     useWeather();
   const capaRef = useRef<View>(null);
   const [sharing, setSharing] = useState(false);
@@ -117,7 +117,7 @@ export default function CoverScreen() {
   const moon = getMoonPhase();
   // Linha da cidade sem repetir nomes ("SÃO PAULO · SÃO PAULO")
   const placeParts = [place.isCurrent && place.name === 'Minha localização' ? null : place.name, place.admin1 !== place.name ? place.admin1 : null];
-  const placeLine = [...placeParts, place.isCurrent ? 'SUA LOCALIZAÇÃO' : null].filter(Boolean).join(' · ').toUpperCase();
+  const placeLine = [...placeParts, place.isCurrent ? (approximate ? 'LOCAL APROXIMADO' : 'SUA LOCALIZAÇÃO') : null].filter(Boolean).join(' · ').toUpperCase();
 
   return (
     <ScrollView

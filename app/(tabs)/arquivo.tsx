@@ -13,6 +13,7 @@ import { fonts } from '@/constants/theme';
 import { usePalette } from '@/hooks/use-palette';
 import { useWeather } from '@/hooks/weather-context';
 import { fetchSameDayHistory } from '@/services/open-meteo';
+import { storage } from '@/services/storage';
 import type { HistoryDay } from '@/types/weather';
 import { dayMonth, round } from '@/utils/format';
 
@@ -37,11 +38,21 @@ export default function ArchiveScreen() {
   useEffect(() => {
     if (!place || !date || !key) return;
     const controller = new AbortController();
-    fetchSameDayHistory(place, date, 5, controller.signal)
-      .then((days) => setResult({ key, days, error: null }))
-      .catch((e: Error) => {
-        if (!controller.signal.aborted) setResult({ key, days: null, error: e.message });
-      });
+    (async () => {
+      const saved = await storage.getHistory(place.id, date);
+      if (controller.signal.aborted) return;
+      if (saved && saved.length > 0) {
+        setResult({ key, days: saved, error: null });
+        return;
+      }
+      try {
+        const days = await fetchSameDayHistory(place, date, 5, controller.signal);
+        storage.setHistory(place.id, date, days);
+        setResult({ key, days, error: null });
+      } catch (e) {
+        if (!controller.signal.aborted) setResult({ key, days: null, error: (e as Error).message });
+      }
+    })();
     return () => controller.abort();
   }, [place, date, key]);
 
