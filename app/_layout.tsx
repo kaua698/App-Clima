@@ -20,7 +20,6 @@ import { Outfit_600SemiBold } from '@expo-google-fonts/outfit/600SemiBold';
 import { useFonts } from 'expo-font';
 import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -86,7 +85,6 @@ export default function RootLayout() {
               <Stack.Screen name="(tabs)" />
             </Stack>
           </WeatherProvider>
-          <StatusBar style="dark" />
         </ThemeProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
