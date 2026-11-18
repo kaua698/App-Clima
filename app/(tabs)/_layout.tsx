@@ -4,7 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { TabBar } from '@/components/edition/tab-bar';
+import { TabBar } from '@/components/sky/tab-bar';
 import { SkyBackground } from '@/components/sky/sky-background';
 import { SkyProvider, useSky } from '@/components/sky/sky-context';
 import { colors } from '@/constants/theme';
