@@ -292,6 +292,9 @@ export async function fetchSameDayHistory(place: Place, date: string, years = 5,
   return days;
 }
 
+// O id leva a posição (0,1° ≈ 11 km): cada região tem seu próprio cache e histórico
+export const herePlaceId = (lat: number, lon: number) => `current:${lat.toFixed(1)},${lon.toFixed(1)}`;
+
 // Localização aproximada pelo IP da rede (sem chave). Serve de reserva quando o GPS
 // está negado, desligado ou demora: funciona em qualquer lugar com internet.
 export async function fetchIpLocation(signal?: AbortSignal): Promise<Place | null> {
@@ -300,7 +303,7 @@ export async function fetchIpLocation(signal?: AbortSignal): Promise<Place | nul
 
   const toPlace = (lat?: number, lon?: number, city?: string, region?: string, country?: string): Place | null =>
     typeof lat === 'number' && typeof lon === 'number'
-      ? { id: 'current', name: city || 'Minha localização', admin1: region, country, latitude: lat, longitude: lon, isCurrent: true }
+      ? { id: herePlaceId(lat, lon), name: city || 'Minha localização', admin1: region, country, latitude: lat, longitude: lon, isCurrent: true }
       : null;
 
   try {

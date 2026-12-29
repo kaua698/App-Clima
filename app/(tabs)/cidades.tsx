@@ -34,6 +34,7 @@ export default function CitiesScreen() {
 
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<CityResult[]>([]);
+  const [searched, setSearched] = useState('');
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [temps, setTemps] = useState<Record<string, CurrentSnapshot>>({});
@@ -51,6 +52,7 @@ export default function CitiesScreen() {
       try {
         const found = await searchCities(term, controller.signal);
         setResults(found);
+        setSearched(term);
         setSearchError(null);
       } catch {
         if (!controller.signal.aborted) setSearchError('Não foi possível buscar agora. Verifique sua internet.');
@@ -135,7 +137,7 @@ export default function CitiesScreen() {
       {showResults ? (
         <Glass level={3} style={styles.list}>
           {searchError ? <Text style={[styles.empty, { color: colors.blue }]}>{searchError}</Text> : null}
-          {!searching && !searchError && results.length === 0 ? <Text style={styles.empty}>Nenhuma cidade encontrada para “{term}”.</Text> : null}
+          {searched === term && !searchError && results.length === 0 ? <Text style={styles.empty}>Nenhuma cidade encontrada para “{term}”.</Text> : null}
           {results.map((city, i) => {
             const fav = isFavorite(city.id);
             return (

@@ -27,7 +27,7 @@ import { colors, fonts } from '@/constants/theme';
 import { describeCode } from '@/constants/weather-codes';
 import { useWeather } from '@/hooks/weather-context';
 import type { Place } from '@/types/weather';
-import { aqiLevel, clockLabel, mastheadDate, round, updatedLabel, uvLevel, windDirectionLabel } from '@/utils/format';
+import { aqiLevel, clockLabel, mastheadDate, round, savedLabel, updatedLabel, uvLevel, windDirectionLabel } from '@/utils/format';
 import { buildEdition } from '@/utils/edition';
 import { selectionFeedback } from '@/utils/haptics';
 import { useLayoutScale } from '@/utils/layout';
@@ -140,7 +140,7 @@ export default function CoverScreen() {
   const cityName = place.isCurrent && place.name === 'Minha localização' ? 'Minha localização' : place.name;
 
   const mainFacts: Fact[] = [
-    { label: 'Umidade', value: `${round(current.humidity)}%`, note: current.humidity >= 70 ? 'ABAFADO' : current.humidity <= 35 ? 'AR SECO' : 'CONFORTÁVEL' },
+    { label: 'Umidade', value: `${round(current.humidity)}%`, note: current.humidity >= 70 ? (current.temperature >= 24 ? 'ABAFADO' : 'ÚMIDO') : current.humidity <= 35 ? 'AR SECO' : 'CONFORTÁVEL' },
     { label: 'Vento', value: `${round(current.windSpeed)} km/h ${windDirectionLabel(current.windDirection)}`, note: `RAJADAS DE ${round(current.windGusts)} KM/H` },
     { label: 'Índice UV agora', value: String(round(uvNow)), note: uvLevel(uvNow).label.toUpperCase(), accent: uvNow >= 8 },
   ];
@@ -184,7 +184,7 @@ export default function CoverScreen() {
             {stale ? (
               <Glass level={3} style={styles.banner}>
                 <WifiOff />
-                <Text style={styles.bannerText}>SEM CONEXÃO · MOSTRANDO A EDIÇÃO DAS {updatedLabel(bundle.fetchedAt)}</Text>
+                <Text style={styles.bannerText}>NÃO FOI POSSÍVEL ATUALIZAR · EDIÇÃO DE {savedLabel(bundle.fetchedAt)}</Text>
               </Glass>
             ) : null}
 

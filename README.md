@@ -69,4 +69,4 @@ Clima, histórico, qualidade do ar e busca de cidades vêm do [Open-Meteo](https
 
 ## Autor
 
-**Kauã Oliveira Matos Borba** · [Portfólio](https://kaua-borba.vercel.app) · [GitHub](https://github.com/kaua698) · [LinkedIn](https://www.linkedin.com/in/kau%C3%A3-oliveira-9212153a9/)
+**Kauã Oliveira Matos Borba** · [Portfólio](https://portfolio-kaua-borba.vercel.app) · [GitHub](https://github.com/kaua698) · [LinkedIn](https://www.linkedin.com/in/kau%C3%A3-oliveira-9212153a9/)

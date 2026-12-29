@@ -73,6 +73,12 @@ export function updatedLabel(timestamp: number) {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
+// "29/12 ÀS 14:32" para dados guardados, que podem ser de outro dia
+export function savedLabel(timestamp: number) {
+  const d = new Date(timestamp);
+  return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} ÀS ${updatedLabel(timestamp)}`;
+}
+
 const MONTHS_LONG = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
 // "QUARTA, 7 DE OUTUBRO" para o cabeçalho da edição

@@ -5,6 +5,7 @@ import type { HistoryDay, Place, WeatherBundle } from '@/types/weather';
 const KEYS = {
   favorites: 'appclima:favorites',
   selected: 'appclima:selected',
+  here: 'appclima:here',
   history: (id: string, date: string) => `appclima:history:${id}:${date}`,
   cache: (id: string) => `appclima:cache:${id}`,
 };
@@ -34,6 +35,10 @@ export const storage = {
   getSelected: () => readJson<Place>(KEYS.selected),
   setSelected: (place: Place | null) =>
     place && !place.isCurrent ? writeJson(KEYS.selected, place) : AsyncStorage.removeItem(KEYS.selected).catch(() => {}),
+
+  // Última localização encontrada, para abrir sem GPS e sem internet
+  getHere: () => readJson<Place>(KEYS.here),
+  setHere: (place: Place) => writeJson(KEYS.here, place),
 
   getCache: (placeId: string) => readJson<WeatherBundle>(KEYS.cache(placeId)),
   setCache: (bundle: WeatherBundle) => writeJson(KEYS.cache(bundle.place.id), bundle),

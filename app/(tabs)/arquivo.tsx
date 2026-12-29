@@ -47,7 +47,9 @@ export default function ArchiveScreen() {
       }
       try {
         const days = await fetchSameDayHistory(place, date, 5, controller.signal);
-        storage.setHistory(place.id, date, days);
+        if (controller.signal.aborted) return;
+        // Com algum ano faltando, tenta de novo na próxima vez em vez de guardar o dia todo
+        if (days.length === 5) storage.setHistory(place.id, date, days);
         setResult({ key, days, error: null });
       } catch (e) {
         if (!controller.signal.aborted) setResult({ key, days: null, error: (e as Error).message });

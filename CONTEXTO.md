@@ -149,7 +149,7 @@ Regra geral: **o estado compartilhado (cidade atual, previsão, favoritas) vive 
 
 | Campo | Significado |
 |---|---|
-| `place` | Lugar ativo (`Place`). `id: 'current'` + `isCurrent: true` = localização do aparelho |
+| `place` | Lugar ativo (`Place`). `id: 'current:<lat>,<lon>'` + `isCurrent: true` = localização do aparelho |
 | `bundle` | `WeatherBundle` = `{ place, forecast, air, fetchedAt }` |
 | `status` | `'loading' \| 'ready' \| 'error' \| 'needs-place'` |
 | `error` | Mensagem amigável em PT-BR |
@@ -219,7 +219,7 @@ Leituras e escritas engolem erros: sem armazenamento o app continua funcionando.
 - Botão **Compartilhar a capa**: `captureRef` do bloco da capa → PNG → `expo-sharing` (escondido na web).
 - "Hoje em números" (`FactRow`): umidade, vento + rajadas, UV agora, qualidade do ar, pressão + nuvens, nascer/pôr do sol, lua.
 - "Próximos dias": `DaysTable`.
-- Estados: `needs-place` / erro sem dados → `Notice`; carregando → `Skeleton`; dados antigos → aviso "SEM CONEXÃO · MOSTRANDO A EDIÇÃO DAS HH:MM".
+- Estados: `needs-place` / erro sem dados → `Notice`; carregando → `Skeleton`; dados antigos → aviso "NÃO FOI POSSÍVEL ATUALIZAR · EDIÇÃO DE DD/MM ÀS HH:MM".
 - Pull-to-refresh.
 
 ### 48 horas — `app/(tabs)/previsao.tsx`
@@ -349,7 +349,6 @@ O projeto também roda na web (`npx expo start --web`, `output: static`):
 ## 17. Pontos de atenção
 
 - O projeto está no **SDK 57**. Ao consultar docs, usar `https://docs.expo.dev/versions/v57.0.0/`.
-- `package.json` tem o script `reset-project` apontando para `./scripts/reset-project.js`, que não existe mais (sobra do template).
 - O README diz que "todos os dados vêm do Open-Meteo", mas a reserva de localização usa `ipwho.is` e `ipapi.co`.
 - O cache do Arquivo usa a chave `history:current:<data>` para a localização atual: se o usuário mudar de cidade no mesmo dia usando "minha localização", pode ver o histórico do lugar anterior. O mesmo vale para `cache:current` (é sobrescrito na próxima busca, então só afeta o primeiro instante).
 - Não há testes automatizados; `utils/edition.ts` e `utils/format.ts` são funções puras e seriam os primeiros candidatos.

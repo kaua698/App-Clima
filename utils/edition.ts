@@ -1,7 +1,7 @@
 import { describeCode, isWet } from '@/constants/weather-codes';
 import type { Forecast, HourlyPoint } from '@/types/weather';
 
-import { clockLabel, hourLabel, round } from './format';
+import { clockLabel, hourLabel, round, weekdayLabel } from './format';
 
 // Textos "de jornal" montados com regras simples a partir da previsão
 
@@ -18,7 +18,13 @@ function isStorm(code: number) {
 }
 
 function isRainHour(h: HourlyPoint) {
-  return isWet(describeCode(h.code).kind) || h.precipitationProbability >= 50;
+  const { kind } = describeCode(h.code);
+  return isWet(kind) || (kind !== 'snow' && h.precipitationProbability >= 50);
+}
+
+// Pela intensidade prevista, não pela chance: 90% de chance pode ser de chuva fraca
+function isHeavyRain(code: number) {
+  return [65, 67, 82].includes(code) || isStorm(code);
 }
 
 const HEADLINE_CONDITION: Record<string, string> = {
@@ -55,8 +61,8 @@ export function buildEdition(forecast: Forecast): Edition {
     const stop = next12.slice(1).find((h) => !isRainHour(h));
     headline = stop ? `Chuva agora, trégua por volta das ${hourLabel(stop.time)}` : 'Dia de chuva do começo ao fim';
   } else if (rain) {
-    headline = `${condition}, chuva ${rain.precipitationProbability >= 70 ? 'forte' : 'rápida'} ${periodOf(rain.time)}`;
-  } else if (max >= 32) {
+    headline = `${condition}, ${isHeavyRain(rain.code) ? 'chuva forte' : 'chuva'} ${periodOf(rain.time)}`;
+  } else if (max >= 32 && current.isDay) {
     headline = `Calor de ${max}° pede sombra e água`;
   } else if (current.isDay && (today?.uvMax ?? 0) >= 8) {
     headline = `${condition} e sol forte: UV ${round(today!.uvMax)} no meio do dia`;
@@ -108,7 +114,13 @@ export function buildTimeline(forecast: Forecast): TimelineEvent[] {
   const events: TimelineEvent[] = [];
   const end = hourly[hourly.length - 1].time;
   const at = (time: string) => hourly.find((h) => h.time.slice(0, 13) === time.slice(0, 13));
-  const dayLabel = (time: string) => (time.slice(0, 10) === current.time.slice(0, 10) ? '' : 'AMANHÃ ');
+  const today = current.time.slice(0, 10);
+  const tomorrow = daily.find((d) => d.date > today)?.date;
+  const dayLabel = (time: string) => {
+    const day = time.slice(0, 10);
+    if (day === today) return '';
+    return day === tomorrow ? 'AMANHÃ ' : `${weekdayLabel(day, today).toUpperCase()} `;
+  };
 
   events.push({
     time: hourly[0].time,
@@ -125,12 +137,11 @@ export function buildTimeline(forecast: Forecast): TimelineEvent[] {
     const h = hourly[i];
     const wet = isRainHour(h);
     if (wet && !raining) {
-      const strong = h.precipitationProbability >= 70 || [65, 82].includes(h.code) || isStorm(h.code);
       events.push({
         time: h.time,
         label: `${dayLabel(h.time)}${hourLabel(h.time).toUpperCase()}`,
         temperature: h.temperature,
-        title: isStorm(h.code) ? 'Trovoada' : strong ? 'Pancada forte' : 'A chuva chega',
+        title: isStorm(h.code) ? 'Trovoada' : isHeavyRain(h.code) ? 'Pancada forte' : 'A chuva chega',
         detail: `${h.precipitationProbability}% de chance de chuva`,
         accent: true,
       });
@@ -146,17 +157,20 @@ export function buildTimeline(forecast: Forecast): TimelineEvent[] {
     raining = wet;
   }
 
-  // Pico de calor e menor temperatura de cada dia dentro da janela
+  // Pico de calor e menor temperatura de cada dia dentro da janela. Só entram se baterem com a
+  // máxima e a mínima do dia: à noite, a hora mais quente que resta não é o pico.
   const byDay = new Map<string, HourlyPoint[]>();
   hourly.slice(1).forEach((h) => {
     const key = h.time.slice(0, 10);
     byDay.set(key, [...(byDay.get(key) ?? []), h]);
   });
 
-  byDay.forEach((hours) => {
+  byDay.forEach((hours, day) => {
+    const summary = daily.find((d) => d.date === day);
+    if (!summary) return;
     const hot = hours.reduce((a, b) => (b.temperature > a.temperature ? b : a));
     const cold = hours.reduce((a, b) => (b.temperature < a.temperature ? b : a));
-    if (hot.temperature >= current.temperature - 0.5) {
+    if (hot.temperature >= current.temperature - 0.5 && round(hot.temperature) === round(summary.max)) {
       events.push({
         time: hot.time,
         label: `${dayLabel(hot.time)}${hourLabel(hot.time).toUpperCase()}`,
@@ -165,7 +179,7 @@ export function buildTimeline(forecast: Forecast): TimelineEvent[] {
         detail: hot.uvIndex >= 6 ? `UV ${round(hot.uvIndex)} · procure sombra` : 'A hora mais quente do dia',
       });
     }
-    if (cold !== hot && cold.temperature < current.temperature) {
+    if (cold !== hot && cold.temperature < current.temperature && round(cold.temperature) === round(summary.min)) {
       events.push({
         time: cold.time,
         label: `${dayLabel(cold.time)}${hourLabel(cold.time).toUpperCase()}`,

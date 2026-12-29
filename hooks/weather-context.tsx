@@ -2,7 +2,7 @@ import * as Location from 'expo-location';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { fetchAirQuality, fetchForecast, fetchIpLocation, WeatherError } from '@/services/open-meteo';
+import { fetchAirQuality, fetchForecast, fetchIpLocation, herePlaceId, WeatherError } from '@/services/open-meteo';
 import { storage } from '@/services/storage';
 import type { Place, WeatherBundle } from '@/types/weather';
 
@@ -33,6 +33,8 @@ const WeatherContext = createContext<WeatherContextValue | null>(null);
 // Atualiza sozinho ao voltar para o app se os dados tiverem mais de 15 minutos
 const STALE_AFTER_MS = 15 * 60 * 1000;
 const LOCATION_TIMEOUT_MS = 10000;
+// Posição guardada pelo aparelho só vale se for recente: a antiga pode ser de outra cidade
+const LAST_POSITION_MAX_AGE_MS = 10 * 60 * 1000;
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   return Promise.race([
@@ -41,13 +43,13 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   ]);
 }
 
-type Located = { place: Place; approximate: boolean };
+type Located = { place: Place | null; approximate: boolean; denied: boolean };
 
 async function resolveGps(): Promise<Place | null> {
   const perm = await Location.requestForegroundPermissionsAsync();
   if (perm.status !== 'granted') return null;
 
-  const last = await Location.getLastKnownPositionAsync().catch(() => null);
+  const last = await Location.getLastKnownPositionAsync({ maxAge: LAST_POSITION_MAX_AGE_MS }).catch(() => null);
   const pos =
     last ??
     (await withTimeout(Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }), LOCATION_TIMEOUT_MS));
@@ -63,20 +65,20 @@ async function resolveGps(): Promise<Place | null> {
     admin1 = address?.region ?? undefined;
   } catch {}
 
-  return { id: 'current', name, admin1, latitude, longitude, isCurrent: true };
+  return { id: herePlaceId(latitude, longitude), name, admin1, latitude, longitude, isCurrent: true };
 }
 
 // GPS primeiro; se estiver negado, desligado ou travar, usa o IP da rede (aproximado)
-async function resolveCurrentPlace(): Promise<Located | null> {
-  
+async function resolveCurrentPlace(): Promise<Located> {
+  let denied = false;
   try {
     const gps = await resolveGps();
-    if (gps) return { place: gps, approximate: false };
+    if (gps) return { place: gps, approximate: false, denied };
+    denied = true;
   } catch {}
 
   const byIp = await fetchIpLocation().catch(() => null);
-  if (byIp) return { place: byIp, approximate: true };
-  return null;
+  return { place: byIp, approximate: true, denied };
 }
 
 export function WeatherProvider({ children }: { children: React.ReactNode }) {
@@ -93,6 +95,8 @@ export function WeatherProvider({ children }: { children: React.ReactNode }) {
 
   // Só a resposta da última troca de cidade é aplicada
   const requestId = useRef(0);
+  // Muda a cada escolha da pessoa: um GPS lento não pode trocar a cidade escolhida depois
+  const choiceId = useRef(0);
   const bundleRef = useRef<WeatherBundle | null>(null);
   useEffect(() => {
     bundleRef.current = bundle;
@@ -141,17 +145,20 @@ export function WeatherProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const locateMe = useCallback(async () => {
+    const choice = ++choiceId.current;
     setLocating(true);
     try {
       const found = await resolveCurrentPlace();
-      if (!found) {
-        setLocationDenied(true);
-        return false;
-      }
-      setLocationDenied(false);
+      if (choice !== choiceId.current) return true;
+      // Sem GPS e sem internet: abre a última localização, com a edição guardada
+      const target = found.place ?? (await storage.getHere());
+      if (choice !== choiceId.current) return true;
+      setLocationDenied(!found.place && found.denied);
+      if (!target) return false;
+      if (found.place) storage.setHere(found.place);
       setApproximate(found.approximate);
       storage.setSelected(null);
-      await load(found.place, 'switch');
+      await load(target, 'switch');
       return true;
     } catch {
       return false;
@@ -166,6 +173,7 @@ export function WeatherProvider({ children }: { children: React.ReactNode }) {
         locateMe();
         return;
       }
+      choiceId.current++;
       storage.setSelected(target);
       load(target, 'switch');
     },
