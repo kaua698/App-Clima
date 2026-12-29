@@ -10,7 +10,7 @@ Documento de referência para entender o projeto inteiro rapidamente (para quem 
 
 App mobile de previsão do tempo feito com **Expo + React Native + TypeScript**, autor **Kauã Oliveira Matos Borba** ([github.com/kaua698](https://github.com/kaua698)).
 
-O conceito visual é o **"Céu Editorial"**: um céu animado de fundo que muda com a condição do tempo e com o dia/noite, cards de vidro em azul e branco, temperatura gigante e a manchete gerada a partir da previsão como peça central. O número da temperatura fica mais pesado quanto mais quente. Tema claro único: o "escuro" é o céu noturno (segue `current.isDay`, não o modo do sistema). Spec: `docs/superpowers/specs/2026-11-18-ceu-editorial-design.md`.
+O conceito visual é o **"Céu Editorial"**: um céu animado de fundo que muda com a condição do tempo e com o dia/noite, cards de vidro em azul e branco, temperatura gigante e a manchete gerada a partir da previsão como peça central. O número da temperatura fica mais pesado quanto mais quente. Tema claro único: o "escuro" é o céu noturno (segue `current.isDay`, não o modo do sistema).
 
 Todo o texto da interface é em **português do Brasil**, com vocabulário de jornal: *capa, edição, manchete, linha fina, seções, nota da redação, arquivo, impressa*.
 
@@ -114,7 +114,7 @@ utils/
 assets/images/             Ícones, splash (clara e escura), favicon e logo-nublo.svg
 ```
 
-Arquivos de configuração: `app.json`, `eas.json`, `tsconfig.json`, `eslint.config.js`, `.vscode/settings.json` (organiza imports e ordena membros ao salvar), `AGENTS.md` / `CLAUDE.md` (instruções para agentes de IA).
+Arquivos de configuração: `app.json`, `eas.json`, `tsconfig.json`, `eslint.config.js`, `.vscode/settings.json` (organiza imports e ordena membros ao salvar).
 
 ---
 
@@ -348,7 +348,7 @@ O projeto também roda na web (`npx expo start --web`, `output: static`):
 
 ## 17. Pontos de atenção
 
-- **`AGENTS.md` aponta para a documentação do SDK 54**, mas o projeto está no **SDK 57**. Ao consultar docs, usar `https://docs.expo.dev/versions/v57.0.0/`.
+- O projeto está no **SDK 57**. Ao consultar docs, usar `https://docs.expo.dev/versions/v57.0.0/`.
 - `package.json` tem o script `reset-project` apontando para `./scripts/reset-project.js`, que não existe mais (sobra do template).
 - O README diz que "todos os dados vêm do Open-Meteo", mas a reserva de localização usa `ipwho.is` e `ipapi.co`.
 - O cache do Arquivo usa a chave `history:current:<data>` para a localização atual: se o usuário mudar de cidade no mesmo dia usando "minha localização", pode ver o histórico do lugar anterior. O mesmo vale para `cache:current` (é sobrescrito na próxima busca, então só afeta o primeiro instante).
