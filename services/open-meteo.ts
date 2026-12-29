@@ -10,7 +10,7 @@ import type {
 } from '@/types/weather';
 
 // Open-Meteo: gratuito para uso não comercial e sem chave de API.
-// https://open-meteo.com — a atribuição aparece no rodapé do app.
+// https://open-meteo.com — a atribuição (CC BY 4.0) fica no README.
 const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
 const AIR_URL = 'https://air-quality-api.open-meteo.com/v1/air-quality';
 const GEO_URL = 'https://geocoding-api.open-meteo.com/v1/search';

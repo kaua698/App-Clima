@@ -1,21 +1,22 @@
 import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StyleSheet, Text, View } from 'react-native';
 
-import { HistoryBars } from '@/components/edition/bars';
-import { Credit, FactRow, SectionHeader } from '@/components/edition/blocks';
-import { Headline } from '@/components/edition/headline';
-import { Masthead } from '@/components/edition/masthead';
-import { Notice, Printing } from '@/components/edition/notice';
-import { fonts } from '@/constants/theme';
-import { usePalette } from '@/hooks/use-palette';
+import { Glass } from '@/components/sky/glass';
+import { HistoryBars } from '@/components/sky/history-bars';
+import { Notice } from '@/components/sky/notice';
+import { Rise } from '@/components/sky/rise';
+import { Skeleton } from '@/components/sky/skeleton';
+import { useSky } from '@/components/sky/sky-context';
+import { SkyScreen } from '@/components/sky/sky-screen';
+import { Kicker, SectionTitle, type } from '@/components/sky/ui';
+import { colors, fonts } from '@/constants/theme';
 import { useWeather } from '@/hooks/weather-context';
 import { fetchSameDayHistory } from '@/services/open-meteo';
 import { storage } from '@/services/storage';
 import type { HistoryDay } from '@/types/weather';
 import { dayMonth, round } from '@/utils/format';
+import { useLayoutScale } from '@/utils/layout';
 
 type Result = { key: string; days: HistoryDay[] | null; error: string | null };
 
@@ -24,9 +25,8 @@ function formatDiff(n: number) {
 }
 
 export default function ArchiveScreen() {
-  const palette = usePalette();
-  const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { topInk, topInkSoft } = useSky();
   const { bundle, place } = useWeather();
   const [result, setResult] = useState<Result | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -56,30 +56,37 @@ export default function ArchiveScreen() {
     return () => controller.abort();
   }, [place, date, key]);
 
-  const container = { paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: 28 };
-
   if (!bundle || !place || !date) {
     return (
-      <ScrollView style={{ backgroundColor: palette.paper }} contentContainerStyle={container}>
-        <Masthead title="Arquivo" />
+      <SkyScreen>
+        <Rise delay={0}>
+          <Kicker color={topInk}>Arquivo</Kicker>
+        </Rise>
         <Notice
           kicker="NOTA DA REDAÇÃO"
           title="Escolha uma cidade primeiro"
           message="O arquivo compara o dia de hoje com o mesmo dia dos últimos anos."
           primary={{ label: 'Escolher cidade', onPress: () => router.navigate('/cidades') }}
         />
-      </ScrollView>
+      </SkyScreen>
     );
   }
 
   const todayMax = bundle.forecast.daily[0]?.max ?? bundle.forecast.current.temperature;
 
   return (
-    <ScrollView style={{ backgroundColor: palette.paper }} contentContainerStyle={container} showsVerticalScrollIndicator={false}>
-      <Masthead title="Arquivo" right={dayMonth(date).toUpperCase()} left={place.name.toUpperCase()} date="ÚLTIMOS 5 ANOS" />
+    <SkyScreen>
+      <Rise delay={0}>
+        <Kicker color={topInk}>{`Arquivo · ${dayMonth(date)} · ${place.name}`}</Kicker>
+        <Text style={[styles.sub, { color: topInkSoft }]}>ÚLTIMOS 5 ANOS</Text>
+      </Rise>
 
       {!result || result.key !== key ? (
-        <Printing />
+        <View style={styles.stack} accessible accessibilityRole="progressbar" accessibilityLabel="Abrindo o arquivo">
+          <Skeleton width="90%" height={38} />
+          <Skeleton width="60%" height={38} />
+          <Skeleton width="100%" height={230} radius={28} />
+        </View>
       ) : result.error || !result.days ? (
         <Notice
           kicker="ARQUIVO FECHADO"
@@ -88,58 +95,79 @@ export default function ArchiveScreen() {
           primary={{ label: 'Tentar de novo', onPress: () => setAttempt((n) => n + 1) }}
         />
       ) : (
-        <ArchiveContent days={result.days} todayMax={todayMax} city={place.name} date={date} />
+        <ArchiveContent key={key} days={result.days} todayMax={todayMax} city={place.name} date={date} />
       )}
-
-      <Credit />
-    </ScrollView>
+    </SkyScreen>
   );
 }
 
 function ArchiveContent({ days, todayMax, city, date }: { days: HistoryDay[]; todayMax: number; city: string; date: string }) {
-  const palette = usePalette();
+  const { s } = useLayoutScale();
+  const { topInk, scene } = useSky();
   const average = days.reduce((sum, d) => sum + d.max, 0) / days.length;
   const diff = todayMax - average;
   const hottest = days.reduce((a, b) => (b.max > a.max ? b : a));
   const rainiest = days.reduce((a, b) => (b.rain > a.rain ? b : a));
-
-  const headline =
-    Math.abs(diff) < 0.5
-      ? 'Hoje está na média deste dia'
-      : `Hoje está ${formatDiff(diff)}° mais ${diff > 0 ? 'quente' : 'fresco'} que a média deste dia`;
+  const size = Math.round(38 * s);
+  const highlight = scene.topInkLight ? colors.white : colors.blue;
 
   return (
-    <>
-      <Animated.View style={{ marginTop: 18 }}>
-        <Headline text={headline} />
-      </Animated.View>
-      <Animated.Text entering={FadeInDown.delay(500).duration(400)} style={[styles.deck, { color: palette.inkSoft }]}>
-        Máximas de {dayMonth(date)} em {city} nos últimos {days.length} anos. O mais quente foi {hottest.year}, com {round(hottest.max)}°.
-        {rainiest.rain >= 1 ? ` Em ${rainiest.year} choveu ${round(rainiest.rain)} mm.` : ''}
-      </Animated.Text>
+    <View style={styles.stack}>
+      <Rise delay={60}>
+        <Text style={[styles.statement, { color: topInk, fontSize: size, lineHeight: Math.round(size * 1.08) }]} maxFontSizeMultiplier={1.2} accessibilityRole="header">
+          {Math.abs(diff) < 0.5 ? (
+            'Hoje está na média deste dia'
+          ) : (
+            <>
+              Hoje está <Text style={[styles.highlight, { color: highlight }]}>{formatDiff(diff)}°</Text> mais {diff > 0 ? 'quente' : 'fresco'} que a média deste dia
+            </>
+          )}
+        </Text>
+        <Text style={[type.body, styles.deck, { color: scene.topInkLight ? 'rgba(255,255,255,0.9)' : colors.ink2 }]}>
+          Máximas de {dayMonth(date)} em {city} nos últimos {days.length} anos. O mais quente foi {hottest.year}, com {round(hottest.max)}°.
+          {rainiest.rain >= 1 ? ` Em ${rainiest.year} choveu ${round(rainiest.rain)} mm.` : ''}
+        </Text>
+      </Rise>
 
-      <SectionHeader label="Máximas" right={`MÉDIA ${round(average)}°`} />
-      <Animated.View entering={FadeInDown.delay(200).duration(380)} style={{ marginTop: 14 }}>
-        <HistoryBars history={days} todayMax={todayMax} />
-      </Animated.View>
+      <Rise delay={120}>
+        <SectionTitle title="Máximas" right={`Média ${round(average)}°`} color={topInk} rightColor={scene.topInkLight ? 'rgba(255,255,255,0.88)' : colors.label} style={styles.inlineTitle} />
+        <HistoryBars history={days} todayMax={todayMax} s={s} />
+      </Rise>
 
-      <SectionHeader label="Ano a ano" right="MÍN · MÁX" />
-      {[...days].reverse().map((d) => (
-        <FactRow
-          key={d.year}
-          label={String(d.year)}
-          value={`${round(d.min)}° · ${round(d.max)}°`}
-          note={d.rain >= 0.1 ? `CHUVA ${d.rain.toFixed(1).replace('.', ',')} MM` : 'SEM CHUVA'}
-          accent={d.year === hottest.year}
-        />
-      ))}
-
-      <Text style={[styles.note, { color: palette.muted }]}>Dados históricos de reanálise (ERA5), com resolução de alguns quilômetros.</Text>
-    </>
+      <Rise delay={200}>
+        <Glass level={3} style={styles.table}>
+          <SectionTitle title="Ano a ano" right="Mín · máx" />
+          {[...days].reverse().map((d) => {
+            const top = d.year === hottest.year;
+            return (
+              <View key={d.year} style={styles.row} accessible accessibilityLabel={`${d.year}: mínima de ${round(d.min)}, máxima de ${round(d.max)} graus`}>
+                <Text style={[styles.year, top && { color: colors.blue }]}>{d.year}</Text>
+                <View style={styles.right}>
+                  <Text style={styles.value}>
+                    {round(d.min)}° · {round(d.max)}°
+                  </Text>
+                  <Text style={[styles.note, top && { color: colors.blue }]}>{d.rain >= 0.1 ? `CHUVA ${d.rain.toFixed(1).replace('.', ',')} MM` : 'SEM CHUVA'}</Text>
+                </View>
+              </View>
+            );
+          })}
+        </Glass>
+      </Rise>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  deck: { fontFamily: fonts.body, fontSize: 16, lineHeight: 24, marginTop: 12 },
-  note: { fontFamily: fonts.body, fontSize: 12, lineHeight: 18, marginTop: 14 },
+  stack: { gap: 14 },
+  sub: { fontFamily: fonts.bodyHeavy, fontSize: 11, letterSpacing: 1.5, marginTop: 4 },
+  statement: { fontFamily: fonts.display400, letterSpacing: -1.1, marginTop: 4 },
+  highlight: { fontFamily: fonts.display600 },
+  deck: { marginTop: 10 },
+  inlineTitle: { paddingHorizontal: 4, paddingTop: 4, paddingBottom: 10 },
+  table: { paddingHorizontal: 18, paddingBottom: 6 },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12, borderTopWidth: 1, borderTopColor: 'rgba(12,35,64,0.08)' },
+  year: { fontFamily: fonts.display500, fontSize: 17, color: colors.ink },
+  right: { alignItems: 'flex-end', gap: 2 },
+  value: { fontFamily: fonts.display500, fontSize: 17, color: colors.ink },
+  note: { fontFamily: fonts.bodyHeavy, fontSize: 10.5, letterSpacing: 1.2, color: colors.label },
 });

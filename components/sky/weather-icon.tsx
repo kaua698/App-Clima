@@ -13,7 +13,7 @@ export function WeatherIcon({ kind, night = false, size = 22, color = colors.ink
   const stroke = { stroke: color, strokeWidth: 1.6, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
 
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <Svg width={size} height={size} viewBox="0 0 24 24">
       {kind === 'clear' && !night ? (
         <>
           <Circle cx={12} cy={12} r={4.2} {...stroke} />

@@ -18,3 +18,7 @@ test('fallback sem blur fica 0,12 mais opaco', () => {
 test('fallback nunca passa de 0,92', () => {
   expect(alpha(glassStyle(3, false).overlay[0])).toBeLessThanOrEqual(0.92);
 });
+
+test('céu escuro (noite/tempestade) deixa o vidro 0,18 mais branco', () => {
+  expect(alpha(glassStyle(2, true, true).overlay[0])).toBeCloseTo(alpha(glassStyle(2, true).overlay[0]) + 0.18, 2);
+});

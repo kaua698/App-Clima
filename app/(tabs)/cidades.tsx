@@ -1,30 +1,35 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextStyle } from 'react-native';
-import Animated, { FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ActivityIndicator, Keyboard, Platform, StyleSheet, Text, TextInput, View, type TextStyle } from 'react-native';
+import Animated, { FadeOut, LinearTransition } from 'react-native-reanimated';
+import Svg, { Circle, Path } from 'react-native-svg';
 
-import { Credit, SectionHeader } from '@/components/edition/blocks';
-import { Masthead } from '@/components/edition/masthead';
-import { Rule } from '@/components/edition/rule';
-import { fonts } from '@/constants/theme';
+import { Glass } from '@/components/sky/glass';
+import { Rise } from '@/components/sky/rise';
+import { useSky } from '@/components/sky/sky-context';
+import { SkyScreen } from '@/components/sky/sky-screen';
+import { setTabDirection } from '@/components/sky/tab-direction';
+import { Tap } from '@/components/sky/tap';
+import { Kicker, SectionTitle, type } from '@/components/sky/ui';
+import { WeatherIcon } from '@/components/sky/weather-icon';
+import { colors, fonts } from '@/constants/theme';
 import { describeCode } from '@/constants/weather-codes';
-import { usePalette } from '@/hooks/use-palette';
 import { useWeather } from '@/hooks/weather-context';
 import { fetchCurrentMany, searchCities } from '@/services/open-meteo';
 import type { CityResult, CurrentSnapshot, Place } from '@/types/weather';
 import { placeSubtitle, round } from '@/utils/format';
 import { selectionFeedback, tapFeedback } from '@/utils/haptics';
+import { useLayoutScale } from '@/utils/layout';
 
 const DEBOUNCE_MS = 350;
 
-// Tira a borda de foco do navegador na versão web (o campo já tem o fio embaixo)
+// Tira a borda de foco do navegador na versão web (o card de vidro já marca o campo)
 const WEB_NO_OUTLINE = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as unknown as TextStyle) : null;
 
 export default function CitiesScreen() {
-  const palette = usePalette();
-  const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { s } = useLayoutScale();
+  const { topInk } = useSky();
   const { place, favorites, selectPlace, toggleFavorite, isFavorite, locateMe, locating, locationDenied } = useWeather();
 
   const [query, setQuery] = useState('');
@@ -74,6 +79,7 @@ export default function CitiesScreen() {
   const open = (target: Place) => {
     Keyboard.dismiss();
     tapFeedback();
+    setTabDirection(-1);
     selectPlace(target);
     router.navigate('/');
   };
@@ -82,158 +88,177 @@ export default function CitiesScreen() {
     Keyboard.dismiss();
     tapFeedback();
     const ok = await locateMe();
-    if (ok) router.navigate('/');
+    if (ok) {
+      setTabDirection(-1);
+      router.navigate('/');
+    }
   };
 
   return (
-    <ScrollView
-      style={{ backgroundColor: palette.paper }}
-      keyboardShouldPersistTaps="handled"
-      contentContainerStyle={{ paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: 28 }}
-      showsVerticalScrollIndicator={false}
-    >
-      <Masthead title="Cidades" right={`${favorites.length} ${favorites.length === 1 ? 'SEÇÃO' : 'SEÇÕES'}`} />
+    <SkyScreen keyboardShouldPersistTaps="handled">
+      <Rise delay={0} style={styles.header}>
+        <Text style={[styles.h1, { color: topInk, fontSize: Math.round(46 * s), lineHeight: Math.round(50 * s) }]} maxFontSizeMultiplier={1.2} accessibilityRole="header">
+          Cidades
+        </Text>
+        <View style={styles.count}>
+          <Text style={styles.countText}>{`${favorites.length} ${favorites.length === 1 ? 'SEÇÃO' : 'SEÇÕES'}`}</Text>
+        </View>
+      </Rise>
 
-      <View style={styles.searchBox}>
-        <Text style={[styles.mono, { color: palette.muted }]}>BUSCAR CIDADE</Text>
-        <View style={styles.searchRow}>
+      <Rise delay={60}>
+        <Glass level={1} style={styles.search}>
+          <Svg width={20} height={20} viewBox="0 0 24 24">
+            <Circle cx={11} cy={11} r={7} stroke={colors.blue} strokeWidth={2.2} fill="none" />
+            <Path d="M20 20l-3.5-3.5" stroke={colors.blue} strokeWidth={2.2} strokeLinecap="round" />
+          </Svg>
           <TextInput
             value={query}
             onChangeText={setQuery}
-            placeholder="Digite um nome…"
-            placeholderTextColor={palette.muted}
-            style={[styles.input, { color: palette.ink }, WEB_NO_OUTLINE]}
+            placeholder="Digite uma cidade…"
+            placeholderTextColor={colors.ink2}
+            style={[styles.input, WEB_NO_OUTLINE]}
             autoCorrect={false}
             returnKeyType="search"
             accessibilityLabel="Buscar cidade"
           />
-          {searching && showResults ? <ActivityIndicator size="small" color={palette.accent} /> : null}
+          {searching && showResults ? <ActivityIndicator size="small" color={colors.blue} /> : null}
           {query.length > 0 && !(searching && showResults) ? (
-            <Pressable onPress={() => setQuery('')} accessibilityRole="button" accessibilityLabel="Limpar busca" hitSlop={10}>
-              <Text style={[styles.mono, { color: palette.ink }]}>LIMPAR</Text>
-            </Pressable>
+            <Tap onPress={() => setQuery('')} accessibilityLabel="Limpar busca" hitSlop={6} style={styles.clear}>
+              <Svg width={18} height={18} viewBox="0 0 24 24">
+                <Path d="M6 6l12 12M18 6L6 18" stroke={colors.label} strokeWidth={2.2} strokeLinecap="round" />
+              </Svg>
+            </Tap>
           ) : null}
-        </View>
-        <Rule thick />
-      </View>
+        </Glass>
+      </Rise>
 
       {showResults ? (
-        <View style={{ marginTop: 8 }}>
-          {searchError ? <Text style={[styles.empty, { color: palette.accent }]}>{searchError}</Text> : null}
-          {!searching && !searchError && results.length === 0 ? (
-            <Text style={[styles.empty, { color: palette.muted }]}>Nenhuma cidade encontrada para “{term}”.</Text>
-          ) : null}
+        <Glass level={3} style={styles.list}>
+          {searchError ? <Text style={[styles.empty, { color: colors.blue }]}>{searchError}</Text> : null}
+          {!searching && !searchError && results.length === 0 ? <Text style={styles.empty}>Nenhuma cidade encontrada para “{term}”.</Text> : null}
           {results.map((city, i) => {
             const fav = isFavorite(city.id);
             return (
-              <Animated.View key={city.id} entering={FadeInDown.delay(i * 40).duration(320)}>
-                <View style={styles.row}>
-                  <Pressable onPress={() => open(city)} style={styles.rowMain} accessibilityRole="button" accessibilityLabel={`Ver clima de ${city.name}`}>
-                    <Text style={[styles.cityName, { color: palette.ink }]}>{city.name}</Text>
-                    <Text style={[styles.mono, { color: palette.muted }]} numberOfLines={1}>
-                      {placeSubtitle(city.admin1, city.country).toUpperCase()}
+              <Rise key={city.id} delay={i * 40}>
+                <View style={[styles.row, i > 0 && styles.divider]}>
+                  <Tap onPress={() => open(city)} accessibilityLabel={`Ver clima de ${city.name}`} style={styles.rowMain}>
+                    <Text style={styles.cityName}>{city.name}</Text>
+                    <Text style={styles.sub} numberOfLines={1}>
+                      {placeSubtitle(city.admin1, city.country)}
                     </Text>
-                  </Pressable>
-                  <Pressable
+                  </Tap>
+                  <Tap
                     onPress={() => {
                       selectionFeedback();
                       toggleFavorite(city);
                     }}
-                    accessibilityRole="button"
                     accessibilityLabel={fav ? `Remover ${city.name} das favoritas` : `Salvar ${city.name} nas favoritas`}
-                    style={[styles.tag, fav ? { backgroundColor: palette.accent } : { borderWidth: 1.5, borderColor: palette.ink }]}
+                    style={[styles.save, fav && styles.saved]}
                   >
-                    <Text style={[styles.tagText, { color: fav ? palette.onAccent : palette.ink }]}>{fav ? 'SALVA' : 'SALVAR'}</Text>
-                  </Pressable>
+                    <Text style={[styles.saveText, fav && { color: colors.white }]}>{fav ? 'SALVA' : 'SALVAR'}</Text>
+                  </Tap>
                 </View>
-                <Rule />
-              </Animated.View>
+              </Rise>
             );
           })}
-        </View>
+        </Glass>
       ) : (
         <>
-          <Pressable onPress={openCurrent} accessibilityRole="button" style={styles.here}>
-            <View style={styles.flex}>
-              <Text style={[styles.mono, { color: palette.accent }]}>{place?.isCurrent ? 'VOCÊ ESTÁ LENDO' : 'GPS DO CELULAR'}</Text>
-              <Text style={[styles.cityName, { color: palette.ink }]}>Minha localização</Text>
-              <Text style={[styles.small, { color: palette.muted }]}>
-                {locationDenied ? 'Permita a localização nas configurações do celular' : 'A edição de onde você está agora'}
-              </Text>
-            </View>
-            {locating ? <ActivityIndicator color={palette.accent} /> : <Text style={[styles.arrow, { color: palette.ink }]}>→</Text>}
-          </Pressable>
-          <Rule />
+          <Rise delay={120}>
+            <Tap
+              onPress={openCurrent}
+              accessibilityLabel={`Usar minha localização. ${place?.isCurrent ? 'Você está lendo esta edição' : 'GPS do celular'}. ${locationDenied ? 'Permita a localização nas configurações do celular' : 'A edição de onde você está agora'}`}
+            >
+              <Glass level={2} style={styles.here}>
+                <View style={styles.target}>
+                  <Svg width={20} height={20} viewBox="0 0 24 24">
+                    <Path d="M12 2v3M12 19v3M2 12h3M19 12h3" stroke={colors.white} strokeWidth={2} strokeLinecap="round" />
+                    <Circle cx={12} cy={12} r={6} stroke={colors.white} strokeWidth={2} fill="none" />
+                    <Circle cx={12} cy={12} r={1.6} fill={colors.white} />
+                  </Svg>
+                </View>
+                <View style={styles.flex}>
+                  <Kicker color={colors.blue}>{place?.isCurrent ? 'VOCÊ ESTÁ LENDO' : 'GPS DO CELULAR'}</Kicker>
+                  <Text style={styles.cityName}>Minha localização</Text>
+                  <Text style={styles.small}>{locationDenied ? 'Permita a localização nas configurações do celular' : 'A edição de onde você está agora'}</Text>
+                </View>
+                {locating ? <ActivityIndicator color={colors.blue} /> : null}
+              </Glass>
+            </Tap>
+          </Rise>
 
-          <SectionHeader label="Suas seções" right="TEMPERATURA AGORA" />
-          {favorites.length === 0 ? (
-            <Text style={[styles.emptyLeft, { color: palette.muted }]}>
-              Busque uma cidade e toque em SALVAR. Cada cidade salva vira uma seção da capa: é só arrastar a capa para o lado para trocar.
-            </Text>
-          ) : (
-            favorites.map((fav, i) => {
-              const snap = temps[fav.id];
-              const active = place?.id === fav.id;
-              return (
-                <Animated.View
-                  key={fav.id}
-                  entering={FadeInDown.delay(80 + i * 50).duration(320)}
-                  exiting={FadeOut.duration(160)}
-                  layout={LinearTransition.duration(220)}
-                >
-                  <View style={styles.row}>
-                    <Text style={[styles.number, { color: active ? palette.accent : palette.muted }]}>{String(i + 1).padStart(2, '0')}</Text>
-                    <Pressable onPress={() => open(fav)} style={styles.rowMain} accessibilityRole="button" accessibilityLabel={`Ver clima de ${fav.name}`}>
-                      <Text style={[styles.cityName, { color: palette.ink }]}>{fav.name}</Text>
-                      <Text style={[styles.mono, { color: palette.muted }]} numberOfLines={1}>
-                        {(snap ? describeCode(snap.code).label : placeSubtitle(fav.admin1, fav.country)).toUpperCase()}
-                      </Text>
-                    </Pressable>
-                    <Text style={[styles.favTemp, { color: palette.ink }]}>{snap ? `${round(snap.temperature)}°` : '—'}</Text>
-                    <Pressable
-                      onPress={() => {
-                        selectionFeedback();
-                        toggleFavorite(fav);
-                      }}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Remover ${fav.name} das favoritas`}
-                      hitSlop={8}
-                      style={styles.remove}
-                    >
-                      <Text style={[styles.removeText, { color: palette.muted }]}>×</Text>
-                    </Pressable>
-                  </View>
-                  <Rule />
-                </Animated.View>
-              );
-            })
-          )}
+          <Rise delay={180}>
+            <Glass level={3} style={styles.list}>
+              <SectionTitle title="Suas seções" right="Temperatura agora" />
+              {favorites.length === 0 ? (
+                <Text style={[type.body, styles.emptyLeft]}>
+                  Busque uma cidade e toque em SALVAR. Cada cidade salva vira uma seção da capa: é só arrastar a capa para o lado para trocar.
+                </Text>
+              ) : (
+                favorites.map((fav, i) => {
+                  const snap = temps[fav.id];
+                  const active = place?.id === fav.id;
+                  return (
+                    <Animated.View key={fav.id} exiting={FadeOut.duration(160)} layout={LinearTransition.duration(220)}>
+                      <View style={[styles.row, styles.divider]}>
+                        <Text style={[styles.number, active && { color: colors.blue }]}>{String(i + 1).padStart(2, '0')}</Text>
+                        <Tap onPress={() => open(fav)} accessibilityLabel={`Ver clima de ${fav.name}`} style={styles.rowMain}>
+                          <Text style={styles.cityName}>{fav.name}</Text>
+                          <Text style={styles.sub} numberOfLines={1}>
+                            {snap ? describeCode(snap.code).label : placeSubtitle(fav.admin1, fav.country)}
+                          </Text>
+                        </Tap>
+                        {snap ? <WeatherIcon kind={describeCode(snap.code).kind} night={!snap.isDay} /> : null}
+                        <Text style={styles.favTemp}>{snap ? `${round(snap.temperature)}°` : '—'}</Text>
+                        <Tap
+                          onPress={() => {
+                            selectionFeedback();
+                            toggleFavorite(fav);
+                          }}
+                          accessibilityLabel={`Remover ${fav.name} das favoritas`}
+                          style={styles.remove}
+                        >
+                          <Svg width={16} height={16} viewBox="0 0 24 24">
+                            <Path d="M6 6l12 12M18 6L6 18" stroke={colors.label} strokeWidth={2.2} strokeLinecap="round" />
+                          </Svg>
+                        </Tap>
+                      </View>
+                    </Animated.View>
+                  );
+                })
+              )}
+            </Glass>
+          </Rise>
         </>
       )}
-
-      <Credit />
-    </ScrollView>
+    </SkyScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  mono: { fontFamily: fonts.mono, fontSize: 11, letterSpacing: 0.5 },
-  small: { fontFamily: fonts.body, fontSize: 13 },
-  searchBox: { marginTop: 22, gap: 4 },
-  searchRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  input: { flex: 1, fontFamily: fonts.numberHeavy, fontSize: 34, paddingVertical: 6 },
-  empty: { fontFamily: fonts.body, fontSize: 14, paddingVertical: 18, textAlign: 'center' },
-  emptyLeft: { fontFamily: fonts.body, fontSize: 15, lineHeight: 23, paddingVertical: 14 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64 },
+  flex: { flex: 1, gap: 2 },
+  header: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 },
+  h1: { fontFamily: fonts.display500, letterSpacing: -1.8 },
+  count: { minHeight: 36, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.34)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.62)', marginBottom: 6 },
+  countText: { fontFamily: fonts.bodyHeavy, fontSize: 11, letterSpacing: 1.3, color: colors.ink },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 60, paddingLeft: 18, paddingRight: 8, borderRadius: 22 },
+  input: { flex: 1, fontFamily: fonts.bodyMedium, fontSize: 18, color: colors.ink, paddingVertical: 14 },
+  clear: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  list: { paddingHorizontal: 16, paddingBottom: 4 },
+  empty: { fontFamily: fonts.body, fontSize: 14, color: colors.ink2, paddingVertical: 18, textAlign: 'center' },
+  emptyLeft: { paddingVertical: 14 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 64 },
+  divider: { borderTopWidth: 1, borderTopColor: 'rgba(12,35,64,0.08)' },
   rowMain: { flex: 1, paddingVertical: 10, gap: 2 },
-  cityName: { fontFamily: fonts.numberHeavy, fontSize: 26, lineHeight: 28 },
-  tag: { paddingHorizontal: 12, height: 34, justifyContent: 'center' },
-  tagText: { fontFamily: fonts.monoMedium, fontSize: 11, letterSpacing: 0.8 },
-  here: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 16, marginTop: 14 },
-  arrow: { fontFamily: fonts.numberHeavy, fontSize: 30 },
-  number: { width: 26, fontFamily: fonts.monoMedium, fontSize: 12 },
-  favTemp: { fontFamily: fonts.numberBlack, fontSize: 34 },
-  remove: { width: 36, height: 44, alignItems: 'center', justifyContent: 'center' },
-  removeText: { fontFamily: fonts.number, fontSize: 28 },
+  cityName: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink },
+  sub: { fontFamily: fonts.bodySemi, fontSize: 12.5, color: colors.label },
+  small: { fontFamily: fonts.body, fontSize: 13, color: colors.ink2 },
+  save: { minHeight: 40, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center', borderWidth: 1.5, borderColor: colors.blue },
+  saved: { backgroundColor: colors.blue },
+  saveText: { fontFamily: fonts.bodyHeavy, fontSize: 11, letterSpacing: 1.3, color: colors.blue },
+  here: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16 },
+  target: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.blue, alignItems: 'center', justifyContent: 'center' },
+  number: { width: 24, fontFamily: fonts.display500, fontSize: 15, color: colors.label },
+  favTemp: { minWidth: 40, textAlign: 'right', fontFamily: fonts.display500, fontSize: 20, color: colors.ink },
+  remove: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
 });

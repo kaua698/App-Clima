@@ -9,7 +9,7 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 type TapProps = Omit<PressableProps, 'style'> & { style?: StyleProp<ViewStyle>; haptic?: 'tap' | 'selection' };
 
-// Toque com resposta imediata: afunda para 96% e volta, com vibração leve
+// Toque com resposta imediata: afunda para 97,5% e volta devagar, com vibração leve
 export function Tap({ style, haptic, onPress, onPressIn, onPressOut, children, ...rest }: TapProps) {
   const scale = useSharedValue(1);
   const anim = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
@@ -19,11 +19,11 @@ export function Tap({ style, haptic, onPress, onPressIn, onPressOut, children, .
       accessibilityRole="button"
       {...rest}
       onPressIn={(e) => {
-        scale.set(withTiming(0.96, { duration: motion.tap, easing: motion.settle }));
+        scale.set(withTiming(0.975, { duration: 200, easing: motion.gentle }));
         onPressIn?.(e);
       }}
       onPressOut={(e) => {
-        scale.set(withTiming(1, { duration: motion.tap, easing: motion.settle }));
+        scale.set(withTiming(1, { duration: 320, easing: motion.gentle }));
         onPressOut?.(e);
       }}
       onPress={(e: GestureResponderEvent) => {

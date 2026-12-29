@@ -6,6 +6,7 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { motion } from '@/constants/motion';
 import { colors, fonts } from '@/constants/theme';
+import { selectionFeedback } from '@/utils/haptics';
 import { useLayoutScale } from '@/utils/layout';
 
 import { Glass } from './glass';
@@ -50,7 +51,7 @@ function TabIcon({ name, color }: { name: string; color: string }) {
 function TabItem({ name, label, focused, onPress }: { name: string; label: string; focused: boolean; onPress: () => void }) {
   const lift = useSharedValue(focused ? 1 : 0);
   useEffect(() => {
-    lift.set(withSpring(focused ? 1 : 0, motion.spring));
+    lift.set(withSpring(focused ? 1 : 0, motion.springSoft));
   }, [focused, lift]);
   const icon = useAnimatedStyle(() => ({ transform: [{ translateY: -lift.value }, { scale: 1 + 0.1 * lift.value }] }));
   const color = focused ? colors.blue : colors.label;
@@ -75,7 +76,7 @@ export function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const x = useSharedValue(0);
 
   useEffect(() => {
-    x.set(withSpring(state.index * slot, motion.spring));
+    x.set(withSpring(state.index * slot, motion.springSoft));
   }, [state.index, slot, x]);
 
   const indicator = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
@@ -99,6 +100,7 @@ export function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
                   const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
                   if (!focused && !event.defaultPrevented) {
                     setTabDirection(index > state.index ? 1 : -1);
+                    selectionFeedback();
                     navigation.navigate(route.name, route.params);
                   }
                 }}

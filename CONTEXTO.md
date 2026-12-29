@@ -1,4 +1,6 @@
-# APPCLIMA — Contexto do projeto
+# Nublo — Contexto do projeto
+
+> Antes se chamava APPCLIMA. O slug do Expo, o pacote `com.kaua.appclima`, o scheme e as chaves de armazenamento continuam com o nome antigo para o app atualizar sem perder dados.
 
 Documento de referência para entender o projeto inteiro rapidamente (para quem chega no código ou para dar contexto a uma IA). O `README.md` é a vitrine; este arquivo é o mapa técnico.
 
@@ -8,7 +10,7 @@ Documento de referência para entender o projeto inteiro rapidamente (para quem 
 
 App mobile de previsão do tempo feito com **Expo + React Native + TypeScript**, autor **Kauã Oliveira Matos Borba** ([github.com/kaua698](https://github.com/kaua698)).
 
-O conceito visual é a **"Proposta C · Edição"**: cada abertura do app é a capa de um jornal. Temperatura gigante, uma manchete gerada a partir da previsão, colunas separadas por fios, quase nenhum ícone. A tipografia carrega a informação (o número da temperatura fica mais pesado quanto mais quente). Tema escuro "preto quente com ferrugem" e tema claro "papel com tinta", seguindo o sistema.
+O conceito visual é o **"Céu Editorial"**: um céu animado de fundo que muda com a condição do tempo e com o dia/noite, cards de vidro em azul e branco, temperatura gigante e a manchete gerada a partir da previsão como peça central. O número da temperatura fica mais pesado quanto mais quente. Tema claro único: o "escuro" é o céu noturno (segue `current.isDay`, não o modo do sistema). Spec: `docs/superpowers/specs/2026-11-18-ceu-editorial-design.md`.
 
 Todo o texto da interface é em **português do Brasil**, com vocabulário de jornal: *capa, edição, manchete, linha fina, seções, nota da redação, arquivo, impressa*.
 
@@ -28,11 +30,12 @@ Todo o texto da interface é em **português do Brasil**, com vocabulário de jo
 | Dados | Open-Meteo (sem chave de API) + reserva de localização por IP |
 | Persistência | `@react-native-async-storage/async-storage` |
 | Outros | `expo-location`, `expo-haptics`, `expo-sharing`, `react-native-view-shot`, `expo-splash-screen`, `expo-system-ui`, `expo-font` |
-| Fontes | Barlow Condensed (600–900), Archivo (400/500/700), IBM Plex Mono (400/500) via `@expo-google-fonts/*` |
+| Fontes | Outfit (200–600) e Figtree (400–800) via `@expo-google-fonts/*` |
+| Visual | `expo-blur` (vidro), `expo-linear-gradient` (céus), `react-native-svg` (ícones, gráficos) |
 | Lint | `eslint-config-expo` (flat config) |
-| Testes | nenhum configurado |
+| Testes | `jest-expo` (`npm test`): funções puras em `constants/__tests__`, `utils/__tests__`, `components/sky/__tests__` |
 
-Dependências instaladas mas **não usadas** no código atual: `expo-linear-gradient`, `react-native-svg`, `@expo/vector-icons`, `expo-linking`, `expo-constants`.
+Dependências instaladas mas **não usadas** no código atual: `@expo/vector-icons`, `expo-linking`, `expo-constants`.
 
 ---
 
@@ -73,24 +76,26 @@ app/
     ├── arquivo.tsx        ARQUIVO — mesmo dia nos últimos 5 anos
     └── cidades.tsx        CIDADES — busca e favoritas ("seções")
 
-components/edition/        Componentes visuais do "jornal" (todos usam usePalette)
-├── masthead.tsx           Cabeçalho: título condensado + fio grosso + linha cidade/data
-├── headline.tsx           Manchete animada palavra por palavra
-├── big-temp.tsx           Temperatura gigante que sobe "como numa prensa"; peso pela temperatura
-├── blocks.tsx             SectionHeader, StatColumns, FactRow, EditionButton, Credit
-├── bars.tsx               TempStrip (48 barras), DaysTable (7 dias), HistoryBars (arquivo)
-├── rule.tsx               Rule (fio que se desenha) e VRule (fio vertical)
-├── notice.tsx             Notice ("nota da redação": erros/estados vazios) e Printing (loading)
-└── tab-bar.tsx            Barra de abas em mono com traço que desliza até a aba ativa
+components/sky/            Identidade Céu Editorial
+├── sky-context.tsx        SkyProvider/useSky: cena do céu (condição + dia/noite), alvo do blur, cor do topo
+├── sky-background.tsx     Céu animado: gradientes, sol/lua/estrelas, nuvens, chuva/neve, névoa, clarão
+├── glass.tsx              <Glass level 1–4>: BlurView + véu branco; GlassFallbackContext (captura)
+├── blur-support.ts        canBlur(): iOS e Android 12+; Android antigo e web usam véu opaco
+├── sky-screen.tsx         Moldura das telas (margens proporcionais, 560 px máx., espaço da barra)
+├── tab-bar.tsx            Pílula de vidro com indicador branco em mola
+├── rise.tsx, tap.tsx      Entrada em cascata e toque com escala .96 + haptics
+├── ui.tsx, notice.tsx, skeleton.tsx, expand.tsx, weather-icon.tsx
+└── temp-hero, headline, stat-tiles, facts-card, days-list, sections-row,
+    chart-48h, timeline, hour-grid, history-bars    Peças das telas
 
 constants/
-├── theme.ts               Paletas dark/light, mapa de fontes, heatFont(), heatColor()
+├── theme.ts               colors, fonts, heatFont(), glassSpec/glassStyle()
+├── motion.ts              Curvas (settle, atmos, spring) e durações
+├── sky.ts                 skyScene(kind, isDay): gradientes, nuvens, partículas por condição
 └── weather-codes.ts       Códigos WMO → rótulo PT-BR + ConditionKind; isWet()
 
 hooks/
-├── weather-context.tsx    Estado global do clima (Context) — ver seção 6
-├── use-palette.ts         Paleta pelo tema do sistema (nativo)
-└── use-palette.web.ts     Versão web (useSyncExternalStore + matchMedia, evita flash no SSR)
+└── weather-context.tsx    Estado global do clima (Context) — ver seção 6
 
 services/
 ├── open-meteo.ts          Todas as chamadas HTTP (forecast, ar, geocoding, histórico, IP)
@@ -101,10 +106,12 @@ types/weather.ts           Tipos de domínio (Place, Forecast, WeatherBundle, Hi
 utils/
 ├── edition.ts             Geração de texto: buildEdition() (manchete + linha fina) e buildTimeline()
 ├── format.ts              Datas/horas como texto, rótulos de UV, AQI, vento, luz do dia
+├── layout.ts              layoutScale()/useLayoutScale(): proporções pela largura da tela
+├── chart.ts               buildCurve(): curva suave do gráfico de 48 h
 ├── haptics.ts             tapFeedback() e selectionFeedback() (no-op na web)
 └── moon.ts                Fase da lua calculada localmente
 
-assets/images/             Ícones, splash (clara e escura), favicon e logo-appclima.svg
+assets/images/             Ícones, splash (clara e escura), favicon e logo-nublo.svg
 ```
 
 Arquivos de configuração: `app.json`, `eas.json`, `tsconfig.json`, `eslint.config.js`, `.vscode/settings.json` (organiza imports e ordena membros ao salvar), `AGENTS.md` / `CLAUDE.md` (instruções para agentes de IA).
@@ -203,7 +210,7 @@ Leituras e escritas engolem erros: sem armazenamento o app continua funcionando.
 ## 9. Telas
 
 ### Capa — `app/(tabs)/index.tsx`
-- `Masthead` "O Tempo" com "EDIÇÃO DAS 14H", cidade e data por extenso.
+- `Masthead` "Nublo" com "EDIÇÃO DAS 14H", cidade e data por extenso.
 - Linha de **seções** (AQUI + favoritas) quando existe ao menos uma favorita.
 - **Arrastar a capa para os lados** (pan com limiar de 70 px) troca de seção, como virar página.
 - Herói: `BigTemp` + condição, sensação, mín · máx.
@@ -212,7 +219,7 @@ Leituras e escritas engolem erros: sem armazenamento o app continua funcionando.
 - Botão **Compartilhar a capa**: `captureRef` do bloco da capa → PNG → `expo-sharing` (escondido na web).
 - "Hoje em números" (`FactRow`): umidade, vento + rajadas, UV agora, qualidade do ar, pressão + nuvens, nascer/pôr do sol, lua.
 - "Próximos dias": `DaysTable`.
-- Estados: `needs-place` / erro sem dados → `Notice`; carregando → `Printing`; dados antigos → aviso "SEM CONEXÃO · MOSTRANDO A EDIÇÃO DAS HH:MM".
+- Estados: `needs-place` / erro sem dados → `Notice`; carregando → `Skeleton`; dados antigos → aviso "SEM CONEXÃO · MOSTRANDO A EDIÇÃO DAS HH:MM".
 - Pull-to-refresh.
 
 ### 48 horas — `app/(tabs)/previsao.tsx`
@@ -254,56 +261,47 @@ AGORA → início/fim de cada período de chuva ("A chuva chega", "Pancada forte
 
 ---
 
-## 11. Design system
+## 11. Design system (Céu Editorial)
 
-### Paletas (`constants/theme.ts`)
+### Cores (`constants/theme.ts` → `colors`)
+Tinta `#0C2340`, tinta 2 `#3B5675`, rótulo `#536C8A`, azul de ação `#1A5FCC`, azul claro `#8EC5FF`, céu base `#DCEBFA`, névoa `#F3F8FE`, noite `#0E2246`. Nunca escrever hex nas telas: usar `colors`. Texto sobre o céu usa `useSky().topInk` (branco à noite e em trovoada).
 
-| Token | Escuro | Claro | Uso |
-|---|---|---|---|
-| `paper` | `#12100E` | `#EFEAE0` | Fundo |
-| `paperRaised` | `#1C1916` | `#F7F3EC` | Superfície elevada |
-| `ink` | `#F2ECE3` | `#1A1612` | Texto principal, fio grosso |
-| `inkSoft` | `#CFC4B4` | `#4A4136` | Texto secundário |
-| `muted` | `#A39887` | `#6B6052` | Rótulos mono, legendas |
-| `rule` | `#2E2924` | `#D3CBBD` | Fios finos, trilhos de barra |
-| `accent` | `#E5622D` | `#B4461A` | Ferrugem: destaque, aba ativa, alertas |
-| `onAccent` | `#12100E` | `#F7F3EC` | Texto sobre accent |
-| `barCool` / `barWarm` | `#8E7A66` / `#C9734A` | `#A8998A` / `#C98A65` | Barras de temperatura |
-| `good` / `warn` | `#9DB27C` / `#E8B04A` | `#4E6B2C` / `#8A5A00` | Estados |
+### Céu (`constants/sky.ts`)
+`skyScene(kind, isDay)` define gradiente, 6 nuvens, partículas (garoa 18, chuva 30, trovoada 36, neve 26), sol/lua/estrelas, névoa e clarão. `SkyBackground` desenha tudo dentro de um `BlurTargetView` em `app/(tabs)/_layout.tsx`.
 
-Sempre pegar cores via `usePalette()`; **nunca** escrever hex nas telas.
+### Vidro (`<Glass level>`)
+1 destaque (manchete, gráfico, barras do Arquivo, busca, barra de abas) · 2 indicador · 3 lista · 4 pílula. Android usa `blurMethod="dimezisBlurViewSdk31Plus"` com `blurTarget`; sem blur (Android < 12, web) o véu fica 0,12 mais opaco. Seções da Capa e Hora a hora não usam BlurView (economia).
 
 ### Tipografia (`fonts`)
-- **Barlow Condensed** — números e manchetes (`numberLight` 600 → `numberBlack` 900).
-- **Archivo** — texto corrido (`body`, `bodyMedium`, `bodyBold`).
-- **IBM Plex Mono** — rótulos, datas, abas, quase sempre em CAIXA ALTA com `letterSpacing` (`mono`, `monoMedium`).
-- `heatFont(t)`: ≥ 30° Black, ≥ 24° ExtraBold, ≥ 16° Bold, abaixo SemiBold.
-- `heatColor(palette, t, min, max)`: terço superior → `accent`, meio → `barWarm`, resto → `barCool`.
+- **Outfit** — números, manchete, títulos (`display200` → `display600`).
+- **Figtree** — texto e rótulos (`body` → `bodyHeavy`); rótulos em caixa alta com `letterSpacing`.
+- `heatFont(t)`: ≥ 30° Medium, ≥ 24° Regular, ≥ 16° Light, abaixo ExtraLight.
 
-### Regras visuais
-- Sem cantos arredondados (botões retangulares), sem sombras, quase sem ícones.
-- Separação por **fios** (`Rule` 1 px, `Rule thick` 2 px na cor `ink`).
-- Margem lateral de tela: `paddingHorizontal: 20`; topo: `insets.top + 12`.
-- Toda tela termina com `<Credit />` ("DADOS: OPEN-METEO.COM").
-- Estados vazios/erro sempre com `Notice` (kicker + título + mensagem + botões), loading com `Printing`.
+### Proporções (`utils/layout.ts`)
+Base 390 px. `layoutScale(width)` → `s = clamp(w/390, 0.85, 1.12)` para tamanhos de exibição (temperatura 150×s, h1 46×s, gráfico 140×s), margem lateral 14–24 px, conteúdo máx. 560 px. Texto corrido segue a escala de fonte do sistema; números grandes com `maxFontSizeMultiplier={1.2}`.
+
+### Regras
+- Toda tela usa `<SkyScreen>` (margens, barra de abas, entrada pelo lado da aba).
+- Estados vazios/erro com `Notice`, carregando com `Skeleton`.
 
 ---
 
 ## 12. Animações
 
-Feitas com Reanimated 4, poucas e com propósito:
+Reanimated 4 (`.set()`), curvas em `constants/motion.ts`: Assentar `bezier(.2,.8,.2,1)`, Atmosfera `bezier(.65,0,.35,1)`, Mola `{damping 14, stiffness 180}`. Durações: toque 160, tela 460, dados ≤ 700, céu 1200–1600 ms.
 
 | Onde | Efeito |
 |---|---|
-| `BigTemp` | número sobe de baixo (spring) a cada troca de valor |
-| `Headline` | palavras entram uma a uma (`FadeInDown`, 55 ms entre palavras) |
-| `Rule` | fio cresce da esquerda (`scaleX`, 650 ms) |
-| `bars.tsx` | barras crescem em sequência (`scaleY`/`scaleX` com delay por índice) |
-| `TabBar` | traço sob a aba ativa desliza com spring |
-| `Printing` | barra de carregamento vai e volta |
-| Listas | `FadeInDown` com delay escalonado; favoritas com `FadeOut` + `LinearTransition` |
+| Céu | crossfade por condição; nuvens viajam até a nova posição; sol pulsa; chuva/neve caem; clarão na trovoada — um relógio `useFrameCallback`, pausado em segundo plano |
+| `Rise` | entrada em cascata (sobe 18 px, escala .985) — shared values, não `entering` (na web o `entering` quebrava o layout) |
+| `TempHero` | número conta até o novo valor |
+| `Headline` | palavras entram uma a uma (55 ms) |
+| Indicadores | anel de chuva, ponto do UV e agulha do vento em mola |
+| `Expand` | "Ver tudo" e dias abrem animando a altura |
+| Gráfico 48 h | linha se desenha, área aparece, barras crescem; cursor segue o dedo |
+| Abas | indicador branco em mola; tela entra pelo lado da aba |
 
-Convenções: usar `sharedValue.set(...)` (API nova); respeitar `useReducedMotion()` começando o valor já em 1 e pulando a animação; usar `transformOrigin` para crescer a partir de uma borda.
+Movimento reduzido (`useReducedMotion()`): fades de 200 ms, céu parado, sem clarão, número sem contagem.
 
 ---
 
@@ -319,8 +317,8 @@ O projeto também roda na web (`npx expo start --web`, `output: static`):
 
 ## 14. Identidade visual e assets
 
-- Logo: **sol de ferrugem nascendo sobre o fio e as linhas de texto de uma capa de jornal**. Fonte vetorial em `assets/images/logo-appclima.svg`.
-- `icon.png` (1024, fundo `#12100E`), ícone adaptativo Android (`android-icon-foreground/background/monochrome.png`), `splash-icon.png` (tema claro, fundo `#EFEAE0`), `splash-icon-dark.png` (tema escuro, fundo `#12100E`), `favicon.png`.
+- Logo: **nuvem branca com o símbolo de grau (°)** sobre o azul do céu (`#1A5FCC` → `#8EC5FF`). Fonte vetorial em `assets/images/logo-nublo.svg`.
+- `icon.png` (1024), ícone adaptativo Android (`android-icon-foreground/background/monochrome.png`), `splash-icon.png` (tema claro, fundo `#DCEBFA`), `splash-icon-dark.png` (tema escuro, fundo `#0E2246`), `favicon.png`.
 - O ícone personalizado só aparece no APK/AAB; no Expo Go aparece o ícone do Expo Go.
 
 ---
@@ -337,9 +335,9 @@ O projeto também roda na web (`npx expo start --web`, `output: static`):
 
 ## 16. Convenções de código
 
-- Imports com alias `@/` (`@/hooks/...`, `@/components/edition/...`); dentro de `components/edition` usa caminho relativo (`./rule`).
-- Arquivos em **kebab-case**; componentes exportados nomeados (`export function Masthead`), telas com `export default`.
-- `StyleSheet.create` no fim de cada arquivo; cores aplicadas inline a partir da paleta.
+- Imports com alias `@/` (`@/hooks/...`, `@/components/sky/...`); dentro de `components/sky` usa caminho relativo (`./glass`).
+- Arquivos em **kebab-case**; componentes exportados nomeados (`export function Glass`), telas com `export default`.
+- `StyleSheet.create` no fim de cada arquivo; cores sempre de `colors` (ou `useSky().topInk` sobre o céu).
 - Comentários curtos em português explicando o *porquê*.
 - Textos de interface direto no componente (sem i18n).
 - Toda requisição aceita `AbortSignal` e é cancelada no cleanup do `useEffect`.
@@ -361,10 +359,10 @@ O projeto também roda na web (`npx expo start --web`, `output: static`):
 
 ## 18. Receitas rápidas
 
-**Nova aba:** criar `app/(tabs)/nome.tsx` (export default) e registrar em `app/(tabs)/_layout.tsx` com `<Tabs.Screen name="nome" options={{ title: 'Título' }} />`. Usar `Masthead` no topo, `Notice`/`Printing` para estados e `Credit` no fim.
+**Nova aba:** criar `app/(tabs)/nome.tsx` (export default) e registrar em `app/(tabs)/_layout.tsx` com `<Tabs.Screen name="nome" options={{ title: 'Título' }} />`. Envolver em `<SkyScreen>`, usar `Notice`/`Skeleton` para estados.
 
 **Novo dado do Open-Meteo:** adicionar o campo em `types/weather.ts` → incluir a variável na query e no tipo de resposta em `fetchForecast` → mapear no objeto retornado. O cache antigo não terá o campo: tratar como opcional ou usar `??`.
 
 **Nova regra de manchete:** editar a cadeia de `if/else` em `buildEdition()` respeitando a prioridade (trovoada > chuva > calor > UV > frio > padrão).
 
-**Nova cor ou fonte:** adicionar ao tipo `Palette` e às **duas** paletas em `constants/theme.ts`; fontes novas precisam ser carregadas em `app/_layout.tsx` (`useFonts`) e registradas em `fonts`.
+**Nova cor ou fonte:** adicionar a `colors` ou `fonts` em `constants/theme.ts`; fontes novas precisam ser carregadas em `app/_layout.tsx` (`useFonts`) e registradas em `fonts`.

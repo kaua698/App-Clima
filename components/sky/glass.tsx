@@ -19,15 +19,16 @@ type GlassProps = ViewProps & { level: GlassLevel; sheen?: boolean; style?: Styl
 
 // Card de vidro: blur do céu + véu branco do nível + borda clara + brilho no topo
 export function Glass({ level, sheen, style, children, ...rest }: GlassProps) {
-  const { blurTarget } = useSky();
+  const { blurTarget, scene } = useSky();
   const fallback = useContext(GlassFallbackContext);
   const blur = BLUR_OK && !fallback;
-  const g = glassStyle(level, blur);
+  const g = glassStyle(level, blur, scene.topInkLight);
   const radius = g.radius;
 
   return (
     <View style={[{ borderRadius: radius }, level !== 4 && styles.shadow, style]} {...rest}>
-      <View style={[StyleSheet.absoluteFill, { borderRadius: radius, overflow: 'hidden' }]} pointerEvents="none">
+      {/* zIndex -1: na web o véu cobriria filhos sem posição, como Svg e TextInput */}
+      <View style={[StyleSheet.absoluteFill, { zIndex: -1, borderRadius: radius, overflow: 'hidden' }]} pointerEvents="none">
         {blur ? (
           <BlurView
             tint="light"
@@ -55,7 +56,7 @@ function Sheen() {
   useEffect(() => {
     if (!width || reduced) return;
     x.set(0);
-    x.set(withDelay(350, withTiming(1, { duration: 1500, easing: motion.settle })));
+    x.set(withDelay(350, withTiming(1, { duration: 1900, easing: motion.gentle })));
   }, [width, reduced, x]);
   const style = useAnimatedStyle(() => ({ transform: [{ translateX: -1.3 * width + x.value * 2.6 * width }] }));
   if (reduced) return null;
@@ -63,7 +64,7 @@ function Sheen() {
     <View style={StyleSheet.absoluteFill} onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}>
       <Animated.View style={[StyleSheet.absoluteFill, style]}>
         <LinearGradient
-          colors={['rgba(255,255,255,0)', 'rgba(255,255,255,0.6)', 'rgba(255,255,255,0)']}
+          colors={['rgba(255,255,255,0)', 'rgba(255,255,255,0.42)', 'rgba(255,255,255,0)']}
           locations={[0.32, 0.46, 0.6]}
           start={{ x: 0, y: 0.2 }}
           end={{ x: 1, y: 0.8 }}

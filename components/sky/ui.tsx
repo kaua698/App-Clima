@@ -10,19 +10,27 @@ export function Kicker({ children, color = colors.label, style }: { children: Re
   return <Text style={[type.kicker, { color }, style]}>{typeof children === 'string' ? children.toUpperCase() : children}</Text>;
 }
 
-export function SectionTitle({ title, right, color = colors.ink, style }: { title: string; right?: string; color?: string; style?: StyleProp<ViewStyle> }) {
+export function SectionTitle({
+  title,
+  right,
+  color = colors.ink,
+  rightColor = colors.label,
+  style,
+}: {
+  title: string;
+  right?: string;
+  color?: string;
+  rightColor?: string;
+  style?: StyleProp<ViewStyle>;
+}) {
   return (
     <View style={[styles.sectionRow, style]}>
       <Text style={[type.section, { color }]} accessibilityRole="header">
         {title}
       </Text>
-      {right ? <Text style={type.label}>{right.toUpperCase()}</Text> : null}
+      {right ? <Text style={[type.label, { color: rightColor }]}>{right.toUpperCase()}</Text> : null}
     </View>
   );
-}
-
-export function Credit() {
-  return <Text style={[type.label, styles.credit]}>DADOS: OPEN-METEO.COM</Text>;
 }
 
 type PillProps = {
@@ -63,7 +71,6 @@ export const type = StyleSheet.create({
 
 const styles = StyleSheet.create({
   sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingTop: 14, paddingBottom: 6 },
-  credit: { textAlign: 'center', color: colors.ink2, marginTop: 6 },
   pill: { minHeight: 50, borderRadius: 999, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 20 },
   pillPrimary: { backgroundColor: colors.blue },
   pillGhost: { backgroundColor: 'rgba(255,255,255,0.3)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.78)' },

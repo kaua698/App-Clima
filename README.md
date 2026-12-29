@@ -1,86 +1,72 @@
-# APPCLIMA
+<img src="assets/images/logo-nublo.svg" width="88" alt="Ícone do Nublo: uma nuvem e o símbolo de grau">
 
-**A previsão do tempo como a capa de um jornal.**
+# Nublo
 
-O APPCLIMA é um app mobile de clima feito com Expo e React Native. Cada abertura é uma "edição": temperatura gigante, uma manchete escrita a partir da previsão, colunas separadas por fios e quase nenhum ícone. A tipografia faz o trabalho: o número da temperatura fica mais pesado quanto mais quente estiver.
+**A previsão do tempo em uma manchete.** App de clima para Android e iOS, feito com Expo, React Native e TypeScript.
 
-## Seções
+![Expo SDK 57](https://img.shields.io/badge/Expo-SDK_57-1f5fd1) ![React Native 0.86](https://img.shields.io/badge/React_Native-0.86-1f5fd1) ![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-1f5fd1)
 
-| Aba | O que mostra |
-|---|---|
-| **Capa** | Temperatura, manchete e linha fina do dia, chuva, UV e vento, "Hoje em números" (umidade, vento, UV, qualidade do ar, pressão, sol e lua) e os próximos 7 dias |
-| **48 horas** | Faixa de 48 barras de temperatura, "O que muda" (pico de calor, chuva chegando e parando, madrugada mais fresca, nascer e pôr do sol) e a grade hora a hora |
-| **Arquivo** | O mesmo dia nos últimos 5 anos: hoje está mais quente ou mais fresco que a média? |
-| **Cidades** | Busca de qualquer cidade e as cidades salvas, que viram seções da capa |
+| Capa | 48 horas | Arquivo | Cidades |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/prints/capa.webp" width="200" alt="Capa com 30 graus em Recife e a manchete do dia"> | <img src="docs/prints/48h.webp" width="200" alt="Gráfico de 48 horas e lista do que muda"> | <img src="docs/prints/arquivo.webp" width="200" alt="Comparação de hoje com os últimos cinco anos"> | <img src="docs/prints/cidades.webp" width="200" alt="Busca e lista de cidades salvas"> |
 
-## Destaques
+<sub>Capturas da versão web do app, com dados reais do Open-Meteo.</sub>
 
-- **Manchete gerada:** o título e a linha fina são montados a partir da previsão ("Sol entre nuvens, chuva rápida à tarde")
-- **Cidades como seções:** arraste a capa para o lado para trocar de cidade, como virar a página
-- **Capa compartilhável:** gera uma imagem da capa e abre o compartilhamento do celular
-- **Sem internet:** a última edição fica salva e aparece com um aviso
-- **Tema escuro e claro**, seguindo o sistema
+## O que ele faz
 
-## Animações
-
-Poucas, mas marcantes, feitas com **React Native Reanimated**:
-
-- a temperatura sobe de baixo para cima, como numa prensa
-- a manchete entra palavra por palavra
-- os fios se desenham da esquerda para a direita
-- as barras de temperatura e do histórico crescem uma depois da outra
-- o traço da aba ativa desliza até a aba tocada
-- respeita a opção "reduzir movimento" do celular
-
-## Dados
-
-Todos os dados vêm do **[Open-Meteo](https://open-meteo.com/)**, gratuito para uso não comercial e sem chave de API:
-
-| API | Uso |
-|---|---|
-| Forecast | tempo atual, 48 horas e 7 dias |
-| Historical (ERA5) | o mesmo dia nos anos anteriores |
-| Air Quality | índice de qualidade do ar (US AQI) e PM2.5 |
-| Geocoding | busca de cidades em português |
-
-A fase da lua é calculada no próprio app.
-
-## Tecnologias
-
-- Expo SDK 57 · React Native 0.86 · TypeScript
-- Expo Router (abas)
-- React Native Reanimated · Gesture Handler
-- expo-location · AsyncStorage · expo-haptics · react-native-view-shot · expo-sharing
-- Fontes Barlow Condensed, Archivo e IBM Plex Mono
-
-## Estrutura
-
-```
-app/
-├── _layout.tsx           Fontes, tema e provedor do clima
-└── (tabs)/
-    ├── index.tsx         Capa
-    ├── previsao.tsx      48 horas
-    ├── arquivo.tsx       Arquivo (mesmo dia em anos anteriores)
-    └── cidades.tsx       Busca e seções
-components/edition/       Cabeçalho, manchete, temperatura, fios, barras, tabelas e abas
-constants/                Cores, fontes e códigos de clima (WMO)
-hooks/                    Estado do clima (localização, cidades, cache) e tema
-services/                 Open-Meteo e armazenamento local
-utils/                    Manchete e linha do tempo, formatação, fase da lua
-```
+- **Escreve a manchete do dia** a partir da previsão, como "Céu limpo, chuva rápida de madrugada"
+- **Muda o céu** conforme a condição do tempo e a hora: sol, nuvens, chuva, noite
+- **Mostra as próximas 48 horas** em um gráfico que você percorre com o dedo, com os momentos que importam: pico de calor, chuva chegando, pôr do sol
+- **Compara hoje com os últimos 5 anos**: está mais quente ou mais fresco que a média deste dia?
+- **Guarda suas cidades**: arraste a capa para o lado para trocar
+- **Funciona sem internet** com a última edição salva, e avisa que ela é antiga
+- **Compartilha a capa** como imagem
 
 ## Como rodar
 
-**Pré-requisitos:** Node.js 20.19 ou superior e o app **Expo Go** (SDK 57) no celular.
+Você precisa do Node.js 20.19 ou superior e do **Expo Go** (SDK 57) no celular. Não há chave de API nem `.env`.
 
 ```bash
+git clone https://github.com/kaua698/App-Clima.git
+cd App-Clima
 npm install
 npx expo start
 ```
 
-Escaneie o QR Code com o Expo Go. Não é preciso configurar chave nem `.env`.
+Escaneie o QR Code com o Expo Go ou aperte `w` para abrir no navegador.
+
+| Comando | Para quê |
+|---|---|
+| `npm test` | testes automatizados |
+| `npx tsc --noEmit` | conferir os tipos |
+| `npm run lint` | conferir o estilo do código |
+
+## Como funciona
+
+```
+app/(tabs)/      As quatro telas: capa, 48 horas, arquivo e cidades
+components/sky/  Céu animado, cards de vidro, gráfico e abas
+hooks/           Estado do clima: cidade atual, favoritas, cache
+services/        Chamadas de rede e armazenamento local
+utils/           Manchete, linha do tempo, curva do gráfico, fase da lua
+```
+
+- **Troca rápida de cidade:** só a resposta da última escolha é aplicada, então uma resposta lenta não sobrescreve a cidade certa.
+- **Localização com reserva:** usa o GPS. Se ele for negado ou demorar, usa a posição aproximada da rede.
+- **Movimento reduzido:** as animações respeitam essa opção do celular.
+
+O mapa técnico completo está em [CONTEXTO.md](CONTEXTO.md).
+
+## Privacidade
+
+Não há conta, anúncio nem rastreamento. Cidades e previsões ficam salvas só no aparelho.
+
+Para buscar a previsão, o app envia as coordenadas do lugar ao [Open-Meteo](https://open-meteo.com/). Sem GPS, ele consulta o `ipwho.is` (ou o `ipapi.co`), que recebem o endereço IP da conexão.
+
+## Dados
+
+Clima, histórico, qualidade do ar e busca de cidades vêm do [Open-Meteo](https://open-meteo.com/), gratuito para uso não comercial. A fase da lua é calculada no próprio app.
 
 ## Autor
 
-Feito por **Kauã Oliveira Matos Borba**: [GitHub](https://github.com/kaua698) · [LinkedIn](https://www.linkedin.com/in/kau%C3%A3-oliveira-9212153a9/)
+**Kauã Oliveira Matos Borba** · [Portfólio](https://kaua-borba.vercel.app) · [GitHub](https://github.com/kaua698) · [LinkedIn](https://www.linkedin.com/in/kau%C3%A3-oliveira-9212153a9/)

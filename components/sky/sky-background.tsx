@@ -12,7 +12,7 @@ import Animated, {
 import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
 
 import { motion } from '@/constants/motion';
-import { rnd, SKY_GRADIENTS, SKY_KINDS, SKY_STOPS, type CloudSlot, type SkyScene } from '@/constants/sky';
+import { DARK_VEIL, rnd, SKY_GRADIENTS, SKY_KINDS, SKY_STOPS, type CloudSlot, type SkyScene } from '@/constants/sky';
 import type { ConditionKind } from '@/types/weather';
 
 import { useSky } from './sky-context';
@@ -22,12 +22,12 @@ const TAU = Math.PI * 2;
 // Céu animado: gradientes em camadas + sol/lua/estrelas + nuvens + chuva/neve + névoa + clarão.
 // Um único relógio (useFrameCallback) move tudo o que é contínuo; trocas de condição usam withTiming.
 export function SkyBackground() {
-  const { scene, kind, isDay } = useSky();
+  const { scene, kind } = useSky();
   const { width, height } = useWindowDimensions();
   const reduced = useReducedMotion();
   const time = useSharedValue(0);
   const clock = useFrameCallback((frame) => {
-    time.value = frame.timeSinceFirstFrame;
+    time.value += frame.timeSincePreviousFrame ?? 0;
   }, false);
 
   // Para tudo com o app em segundo plano ou com movimento reduzido
@@ -44,18 +44,14 @@ export function SkyBackground() {
       {SKY_KINDS.map((k) => (
         <SkyLayer key={k} kind={k} active={k === kind} duration={change} />
       ))}
-      <Fade visible={!isDay} duration={reduced ? 0 : 1400}>
-        <LinearGradient
-          colors={['#0E2246', '#22427A', 'rgba(96,130,182,0.55)', 'rgba(160,190,225,0)']}
-          locations={[0, 0.36, 0.7, 1]}
-          style={StyleSheet.absoluteFill}
-        />
+      <Fade visible={scene.topInkLight} duration={reduced ? 0 : 1800}>
+        <LinearGradient colors={DARK_VEIL.colors} locations={DARK_VEIL.locations} style={StyleSheet.absoluteFill} />
       </Fade>
       <Stars visible={scene.stars} time={time} width={width} height={height} />
       <Sun mode={scene.sun} time={time} width={width} duration={change} />
       <Moon visible={scene.moon} width={width} duration={change} />
       {scene.clouds.map((slot, i) => (
-        <Cloud key={i} index={i} slot={slot} time={time} width={width} height={height} duration={reduced ? 0 : 1600} />
+        <Cloud key={i} index={i} slot={slot} time={time} width={width} height={height} duration={reduced ? 0 : 2200} />
       ))}
       <Fog visible={scene.fog} time={time} width={width} height={height} />
       <Precip scene={scene} time={time} width={width} height={height} reduced={reduced} />
@@ -73,7 +69,16 @@ function Fade({ visible, duration, max = 1, children }: { visible: boolean; dura
   return <Animated.View style={[StyleSheet.absoluteFill, style]}>{children}</Animated.View>;
 }
 
+// A camada inativa sai da árvore depois do fade (menos sobreposição dentro do alvo do blur)
 function SkyLayer({ kind, active, duration }: { kind: ConditionKind; active: boolean; duration: number }) {
+  const [mounted, setMounted] = useState(active);
+  if (active && !mounted) setMounted(true);
+  useEffect(() => {
+    if (active) return;
+    const t = setTimeout(() => setMounted(false), duration + 150);
+    return () => clearTimeout(t);
+  }, [active, duration]);
+  if (!mounted) return null;
   return (
     <Fade visible={active} duration={duration}>
       <LinearGradient colors={SKY_GRADIENTS[kind]} locations={SKY_STOPS} style={StyleSheet.absoluteFill} />
@@ -120,7 +125,7 @@ function Moon({ visible, width, duration }: { visible: boolean; width: number; d
   const size = width * 0.16;
   const show = useSharedValue(visible ? 1 : 0);
   useEffect(() => {
-    show.set(withTiming(visible ? 1 : 0, { duration, easing: motion.settle }));
+    show.set(withTiming(visible ? 1 : 0, { duration, easing: motion.gentle }));
   }, [visible, duration, show]);
   const style = useAnimatedStyle(() => ({ opacity: show.value, transform: [{ translateY: 12 * (1 - show.value) }] }));
   return (
@@ -250,6 +255,11 @@ function Precip({ scene, time, width, height, reduced }: { scene: SkyScene; time
   // Mantém as partículas da condição anterior durante o fade de saída
   const [last, setLast] = useState(scene.precip);
   if (scene.precip && scene.precip !== last) setLast(scene.precip);
+  useEffect(() => {
+    if (scene.precip) return;
+    const t = setTimeout(() => setLast(null), 1100);
+    return () => clearTimeout(t);
+  }, [scene.precip]);
   const p = scene.precip ?? last;
   const opacity = useSharedValue(scene.precip ? (reduced ? 0.55 : 1) : 0);
   useEffect(() => {

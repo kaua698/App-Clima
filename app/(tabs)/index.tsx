@@ -1,34 +1,46 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import * as Sharing from 'expo-sharing';
 import { useRouter } from 'expo-router';
 import React, { useRef, useState } from 'react';
-import { Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated from 'react-native-reanimated';
+import Svg, { Path } from 'react-native-svg';
 import { captureRef } from 'react-native-view-shot';
 
-import { BigTemp } from '@/components/edition/big-temp';
-import { Credit, EditionButton, FactRow, SectionHeader, StatColumns } from '@/components/edition/blocks';
-import { DaysTable } from '@/components/edition/bars';
-import { Headline } from '@/components/edition/headline';
-import { Masthead } from '@/components/edition/masthead';
-import { Notice, Printing } from '@/components/edition/notice';
-import { fonts } from '@/constants/theme';
+import { DaysList } from '@/components/sky/days-list';
+import { FactsCard, type Fact } from '@/components/sky/facts-card';
+import { Glass, GlassFallbackContext } from '@/components/sky/glass';
+import { Headline } from '@/components/sky/headline';
+import { Notice } from '@/components/sky/notice';
+import { Rise } from '@/components/sky/rise';
+import { SectionsRow } from '@/components/sky/sections-row';
+import { Skeleton } from '@/components/sky/skeleton';
+import { useSky } from '@/components/sky/sky-context';
+import { SkyScreen } from '@/components/sky/sky-screen';
+import { StatTiles } from '@/components/sky/stat-tiles';
+import { setTabDirection } from '@/components/sky/tab-direction';
+import { TempHero } from '@/components/sky/temp-hero';
+import { Kicker, PillButton, type } from '@/components/sky/ui';
+import { DARK_VEIL } from '@/constants/sky';
+import { colors, fonts } from '@/constants/theme';
 import { describeCode } from '@/constants/weather-codes';
-import { usePalette } from '@/hooks/use-palette';
 import { useWeather } from '@/hooks/weather-context';
 import type { Place } from '@/types/weather';
 import { aqiLevel, clockLabel, mastheadDate, round, updatedLabel, uvLevel, windDirectionLabel } from '@/utils/format';
 import { buildEdition } from '@/utils/edition';
 import { selectionFeedback } from '@/utils/haptics';
+import { useLayoutScale } from '@/utils/layout';
 import { getMoonPhase } from '@/utils/moon';
 
 const HERE: Place = { id: 'current', name: 'Aqui', latitude: 0, longitude: 0, isCurrent: true };
 
+const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
 export default function CoverScreen() {
-  const palette = usePalette();
-  const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { s } = useLayoutScale();
+  const { scene, topInk, topInkSoft } = useSky();
   const { bundle, place, status, error, stale, refreshing, refresh, favorites, selectPlace, locateMe, locationDenied, locating, approximate } =
     useWeather();
   const capaRef = useRef<View>(null);
@@ -36,13 +48,18 @@ export default function CoverScreen() {
 
   // Seções = sua localização + favoritas. Arrastar a capa para o lado troca de seção.
   const sections = [HERE, ...favorites];
-  const activeIndex = place ? (place.isCurrent ? 0 : sections.findIndex((s) => s.id === place.id)) : -1;
+  const activeIndex = place ? (place.isCurrent ? 0 : sections.findIndex((x) => x.id === place.id)) : -1;
+
+  const pick = (target: Place, direction: 1 | -1) => {
+    setTabDirection(direction);
+    selectPlace(target);
+  };
 
   const turnPage = (direction: 1 | -1) => {
     if (sections.length < 2) return;
     const next = sections[(Math.max(0, activeIndex) + direction + sections.length) % sections.length];
     selectionFeedback();
-    selectPlace(next);
+    pick(next, direction);
   };
 
   const swipe = Gesture.Pan()
@@ -54,10 +71,13 @@ export default function CoverScreen() {
       else if (e.translationX > 70) turnPage(-1);
     });
 
+  // A captura leva o céu junto e usa o vidro sem desfoque (o blur nativo não entra no print)
   const shareCover = async () => {
     if (!capaRef.current) return;
     try {
       setSharing(true);
+      await nextFrame();
+      await nextFrame();
       const uri = await captureRef(capaRef, { format: 'png', quality: 1 });
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: 'Capa do tempo' });
@@ -69,13 +89,11 @@ export default function CoverScreen() {
     }
   };
 
-  const container = { paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: 28 };
-
   if (status === 'needs-place' || (status === 'error' && !bundle)) {
     const needsPlace = status === 'needs-place';
     return (
-      <ScrollView style={{ backgroundColor: palette.paper }} contentContainerStyle={container}>
-        <Masthead title="O Tempo" right="EDIÇÃO ESPECIAL" />
+      <SkyScreen>
+        <Masthead right="EDIÇÃO ESPECIAL" color={topInk} />
         <Notice
           kicker={needsPlace ? 'NOTA DA REDAÇÃO' : 'SEM SINAL'}
           title={needsPlace ? 'De onde é a sua edição?' : 'A edição não chegou'}
@@ -93,16 +111,16 @@ export default function CoverScreen() {
           }
           secondary={{ label: 'Escolher cidade', onPress: () => router.navigate('/cidades') }}
         />
-      </ScrollView>
+      </SkyScreen>
     );
   }
 
   if (!bundle || !place) {
     return (
-      <ScrollView style={{ backgroundColor: palette.paper }} contentContainerStyle={container}>
-        <Masthead title="O Tempo" />
-        <Printing />
-      </ScrollView>
+      <SkyScreen>
+        <Masthead color={topInk} />
+        <CoverSkeleton />
+      </SkyScreen>
     );
   }
 
@@ -115,141 +133,184 @@ export default function CoverScreen() {
   const uvToday = today?.uvMax ?? uvNow;
   const aqi = air?.usAqi != null ? aqiLevel(air.usAqi) : null;
   const moon = getMoonPhase();
+  const editionLabel = `EDIÇÃO DAS ${Number(current.time.slice(11, 13))}H`;
   // Linha da cidade sem repetir nomes ("SÃO PAULO · SÃO PAULO")
-  const placeParts = [place.isCurrent && place.name === 'Minha localização' ? null : place.name, place.admin1 !== place.name ? place.admin1 : null];
+  const placeParts = [place.admin1 !== place.name ? place.admin1 : null];
   const placeLine = [...placeParts, place.isCurrent ? (approximate ? 'LOCAL APROXIMADO' : 'SUA LOCALIZAÇÃO') : null].filter(Boolean).join(' · ').toUpperCase();
+  const cityName = place.isCurrent && place.name === 'Minha localização' ? 'Minha localização' : place.name;
+
+  const mainFacts: Fact[] = [
+    { label: 'Umidade', value: `${round(current.humidity)}%`, note: current.humidity >= 70 ? 'ABAFADO' : current.humidity <= 35 ? 'AR SECO' : 'CONFORTÁVEL' },
+    { label: 'Vento', value: `${round(current.windSpeed)} km/h ${windDirectionLabel(current.windDirection)}`, note: `RAJADAS DE ${round(current.windGusts)} KM/H` },
+    { label: 'Índice UV agora', value: String(round(uvNow)), note: uvLevel(uvNow).label.toUpperCase(), accent: uvNow >= 8 },
+  ];
+  if (air?.usAqi != null && aqi) {
+    mainFacts.push({
+      label: 'Qualidade do ar',
+      value: String(round(air.usAqi)),
+      note: `${aqi.label.toUpperCase()}${air.pm25 != null ? ` · PM2.5 ${round(air.pm25)}` : ''}`,
+      accent: aqi.tone === 'bad',
+    });
+  }
+  const moreFacts: Fact[] = [
+    { label: 'Pressão', value: `${round(current.pressure)} hPa`, note: `NUVENS EM ${round(current.cloudCover)}% DO CÉU` },
+    ...(today ? [{ label: 'Nascer e pôr do sol', value: `${clockLabel(today.sunrise)} · ${clockLabel(today.sunset)}` }] : []),
+    { label: 'Lua', value: moon.name, note: `${moon.illumination}% ILUMINADA` },
+  ];
 
   return (
-    <ScrollView
-      style={{ backgroundColor: palette.paper }}
-      contentContainerStyle={container}
-      showsVerticalScrollIndicator={false}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={palette.ink} colors={[palette.accent]} />}
-    >
+    <SkyScreen refreshing={refreshing} onRefresh={refresh}>
       <GestureDetector gesture={swipe}>
-        <View ref={capaRef} collapsable={false} style={{ backgroundColor: palette.paper }}>
-          <Masthead title="O Tempo" right={`EDIÇÃO DAS ${Number(current.time.slice(11, 13))}H`} left={placeLine} date={mastheadDate(current.time)} />
+        <GlassFallbackContext.Provider value={sharing}>
+          <View ref={capaRef} collapsable={false} style={styles.capa}>
+            {sharing ? <LinearGradient colors={scene.gradient} style={StyleSheet.absoluteFill} /> : null}
+            {sharing && scene.topInkLight ? <LinearGradient colors={DARK_VEIL.colors} locations={DARK_VEIL.locations} style={StyleSheet.absoluteFill} /> : null}
+            <Rise delay={0}>
+              <Masthead right={editionLabel} color={topInk} />
+            </Rise>
+            <Rise delay={50}>
+              <Text style={[styles.city, { color: topInk, fontSize: Math.round(30 * s) }]} maxFontSizeMultiplier={1.3} accessibilityRole="header">
+                {cityName}
+              </Text>
+              <Text style={[styles.meta, { color: topInkSoft }]}>{[placeLine, mastheadDate(current.time)].filter(Boolean).join(' · ')}</Text>
+            </Rise>
 
-          {favorites.length > 0 ? (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.sections}>
-              {sections.map((s, i) => {
-                const active = i === activeIndex;
-                return (
-                  <Pressable
-                    key={s.id}
-                    onPress={() => {
-                      if (active) return;
-                      selectionFeedback();
-                      selectPlace(s);
-                    }}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: active }}
-                    hitSlop={6}
-                  >
-                    <Text
-                      style={[
-                        styles.section,
-                        { color: active ? palette.accent : palette.inkSoft },
-                        active && { textDecorationLine: 'underline', fontFamily: fonts.monoMedium },
-                      ]}
-                    >
-                      {s.isCurrent ? 'AQUI' : s.name.toUpperCase()}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-          ) : null}
+            {favorites.length > 0 && !sharing ? (
+              <Rise delay={90}>
+                <SectionsRow sections={sections} activeIndex={activeIndex} onPick={(target) => pick(target, sections.indexOf(target) > activeIndex ? 1 : -1)} />
+              </Rise>
+            ) : null}
 
-          <Animated.View key={place.id} entering={FadeIn.duration(350)}>
-            <View style={styles.hero}>
-              <BigTemp value={round(current.temperature)} />
-              <View style={styles.heroSide}>
-                <Text style={[styles.kicker, { color: palette.accent }]}>{condition.toUpperCase()}</Text>
-                <Text style={[styles.sideText, { color: palette.inkSoft }]}>Sensação {round(current.apparentTemperature)}°</Text>
-                {today ? (
-                  <Text style={[styles.sideText, { color: palette.inkSoft }]}>
-                    {round(today.min)}° · {round(today.max)}°
-                  </Text>
-                ) : null}
-              </View>
-            </View>
+            {stale ? (
+              <Glass level={3} style={styles.banner}>
+                <WifiOff />
+                <Text style={styles.bannerText}>SEM CONEXÃO · MOSTRANDO A EDIÇÃO DAS {updatedLabel(bundle.fetchedAt)}</Text>
+              </Glass>
+            ) : null}
 
-            <Headline text={edition.headline} delay={250} />
-            <Animated.Text entering={FadeInDown.delay(650).duration(400)} style={[styles.deck, { color: palette.inkSoft }]}>
-              {edition.deck}
-            </Animated.Text>
-
-            <View style={{ marginTop: 18 }}>
-              <StatColumns
-                delay={500}
-                items={[
-                  { label: 'CHUVA', value: `${today?.precipitationProbabilityMax ?? 0}%`, accent: (today?.precipitationProbabilityMax ?? 0) >= 50 },
-                  { label: 'UV MÁX.', value: String(round(uvToday)), accent: uvToday >= 8 },
-                  { label: 'VENTO', value: String(round(current.windSpeed)), unit: 'km/h' },
-                ]}
-              />
-            </View>
-          </Animated.View>
-        </View>
+            <Animated.View key={place.id} style={styles.stack}>
+              <Rise delay={130} style={styles.hero}>
+                <Kicker color={topInk}>{condition}</Kicker>
+                <TempHero value={round(current.temperature)} s={s} color={topInk} />
+                <Text style={[styles.heroSub, { color: topInk }]}>
+                  Sensação de {round(current.apparentTemperature)}°{today ? ` · mín. ${round(today.min)}° · máx. ${round(today.max)}°` : ''}
+                </Text>
+              </Rise>
+              <Rise delay={200}>
+                <Glass level={1} sheen style={styles.headlineCard}>
+                  <Kicker color={colors.blue}>{`Manchete · ${editionLabel.toLowerCase()}`}</Kicker>
+                  <Headline text={edition.headline} />
+                  <Text style={type.body}>{edition.deck}</Text>
+                </Glass>
+              </Rise>
+              <Rise delay={260}>
+                <StatTiles
+                  rainPct={today?.precipitationProbabilityMax ?? 0}
+                  uvMax={round(uvToday)}
+                  windKmh={round(current.windSpeed)}
+                  windDeg={current.windDirection}
+                />
+              </Rise>
+            </Animated.View>
+          </View>
+        </GlassFallbackContext.Provider>
       </GestureDetector>
 
-      {sections.length > 1 ? (
-        <Text style={[styles.hint, { color: palette.muted }]}>← ARRASTE A CAPA PARA TROCAR DE CIDADE →</Text>
-      ) : null}
-
-      {stale ? (
-        <Text style={[styles.stale, { color: palette.warn }]}>SEM CONEXÃO · MOSTRANDO A EDIÇÃO DAS {updatedLabel(bundle.fetchedAt)}</Text>
-      ) : (
-        <Text style={[styles.hint, { color: palette.muted }]}>ATUALIZADO ÀS {updatedLabel(bundle.fetchedAt)} · PUXE PARA ATUALIZAR</Text>
-      )}
+      <Rise delay={300}>
+        {sections.length > 1 ? <Text style={[styles.hint, { color: topInkSoft }]}>← ARRASTE A CAPA PARA TROCAR DE CIDADE →</Text> : null}
+        {stale ? null : <Text style={[styles.hint, { color: topInkSoft }]}>ATUALIZADO ÀS {updatedLabel(bundle.fetchedAt)} · PUXE PARA ATUALIZAR</Text>}
+      </Rise>
 
       {Platform.OS !== 'web' ? (
-        <EditionButton
-          label={sharing ? 'Preparando…' : 'Compartilhar a capa'}
-          variant="outline"
-          onPress={shareCover}
-          disabled={sharing}
-          style={{ marginTop: 16 }}
-        />
+        <Rise delay={340}>
+          <PillButton label={sharing ? 'Preparando…' : 'Compartilhar a capa'} variant="ghost" onPress={shareCover} disabled={sharing} icon={<ShareIcon />} />
+        </Rise>
       ) : null}
 
-      <SectionHeader label="Hoje em números" />
-      <FactRow label="Umidade" value={`${round(current.humidity)}%`} note={current.humidity >= 70 ? 'ABAFADO' : current.humidity <= 35 ? 'AR SECO' : 'CONFORTÁVEL'} />
-      <FactRow
-        label="Vento"
-        value={`${round(current.windSpeed)} km/h ${windDirectionLabel(current.windDirection)}`}
-        note={`RAJADAS DE ${round(current.windGusts)} KM/H`}
+      <Animated.View key={`${place.id}-details`} style={styles.stack}>
+        <Rise delay={380}>
+          <FactsCard main={mainFacts} more={moreFacts} />
+        </Rise>
+        <Rise delay={430}>
+          <DaysList days={daily} todayDate={current.time} />
+        </Rise>
+      </Animated.View>
+    </SkyScreen>
+  );
+}
+
+function Masthead({ right, color }: { right?: string; color: string }) {
+  return (
+    <View style={styles.masthead}>
+      <Text style={[styles.wordmark, { color }]} accessibilityRole="header">
+        Nublo
+      </Text>
+      {right ? (
+        <View style={styles.pill}>
+          <Text style={styles.pillText}>{right}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function CoverSkeleton() {
+  return (
+    <View style={styles.stack} accessible accessibilityRole="progressbar" accessibilityLabel="Carregando a previsão">
+      <Skeleton width={200} height={32} />
+      <Skeleton width={150} height={14} />
+      <Skeleton width={220} height={128} radius={24} />
+      <Glass level={1} style={styles.headlineCard}>
+        <Kicker color={colors.blue}>A edição de agora está sendo impressa</Kicker>
+        <Skeleton width="92%" height={22} />
+        <Skeleton width="70%" height={22} />
+        <Skeleton width="100%" height={14} />
+      </Glass>
+      <View style={styles.skelRow}>
+        <Skeleton width="31%" height={110} radius={22} />
+        <Skeleton width="31%" height={110} radius={22} />
+        <Skeleton width="31%" height={110} radius={22} />
+      </View>
+    </View>
+  );
+}
+
+function ShareIcon() {
+  return (
+    <Svg width={18} height={18} viewBox="0 0 24 24">
+      <Path d="M12 3v12M7.5 7.5L12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" stroke={colors.ink} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+    </Svg>
+  );
+}
+
+function WifiOff() {
+  return (
+    <Svg width={16} height={16} viewBox="0 0 24 24">
+      <Path
+        d="M2 8.8a15 15 0 0 1 4.2-2.5M9.9 5.2A15 15 0 0 1 22 8.8M5 12.5a10 10 0 0 1 3.3-2M12.7 10a10 10 0 0 1 6.3 2.5M8.5 16.4a5 5 0 0 1 7 0M12 20h.01M3 3l18 18"
+        stroke={colors.ink}
+        strokeWidth={2}
+        strokeLinecap="round"
+        fill="none"
       />
-      <FactRow label="Índice UV agora" value={String(round(uvNow))} note={uvLevel(uvNow).label.toUpperCase()} accent={uvNow >= 8} />
-      {air?.usAqi != null && aqi ? (
-        <FactRow
-          label="Qualidade do ar"
-          value={String(round(air.usAqi))}
-          note={`${aqi.label.toUpperCase()}${air.pm25 != null ? ` · PM2.5 ${round(air.pm25)}` : ''}`}
-          accent={aqi.tone === 'bad'}
-        />
-      ) : null}
-      <FactRow label="Pressão" value={`${round(current.pressure)} hPa`} note={`NUVENS EM ${round(current.cloudCover)}% DO CÉU`} />
-      {today ? <FactRow label="Nascer e pôr do sol" value={`${clockLabel(today.sunrise)} · ${clockLabel(today.sunset)}`} /> : null}
-      <FactRow label="Lua" value={moon.name} note={`${moon.illumination}% ILUMINADA`} />
-
-      <SectionHeader label="Próximos dias" right="CHUVA · MÍN · MÁX" />
-      <DaysTable days={daily} todayDate={current.time} />
-
-      <Credit />
-    </ScrollView>
+    </Svg>
   );
 }
 
 const styles = StyleSheet.create({
-  sections: { gap: 18, paddingVertical: 10 },
-  section: { fontFamily: fonts.mono, fontSize: 12, letterSpacing: 0.6 },
-  hero: { flexDirection: 'row', alignItems: 'flex-end', gap: 12, marginTop: 14 },
-  heroSide: { flex: 1, paddingBottom: 18, gap: 4 },
-  kicker: { fontFamily: fonts.monoMedium, fontSize: 12, letterSpacing: 0.6 },
-  sideText: { fontFamily: fonts.bodyMedium, fontSize: 14 },
-  deck: { fontFamily: fonts.body, fontSize: 16, lineHeight: 24, marginTop: 12 },
-  hint: { fontFamily: fonts.mono, fontSize: 10, letterSpacing: 0.6, textAlign: 'center', marginTop: 12 },
-  stale: { fontFamily: fonts.monoMedium, fontSize: 10, letterSpacing: 0.6, textAlign: 'center', marginTop: 12 },
+  capa: { gap: 14 },
+  stack: { gap: 14 },
+  masthead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  wordmark: { fontFamily: fonts.display600, fontSize: 18 },
+  pill: { minHeight: 36, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.34)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.62)' },
+  pillText: { fontFamily: fonts.bodyHeavy, fontSize: 11, letterSpacing: 1.3, color: colors.ink },
+  city: { fontFamily: fonts.display500, letterSpacing: -0.6 },
+  meta: { fontFamily: fonts.bodyBold, fontSize: 11.5, letterSpacing: 1.4, marginTop: 5 },
+  banner: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 12 },
+  bannerText: { flex: 1, fontFamily: fonts.bodyHeavy, fontSize: 11, letterSpacing: 1.2, color: colors.ink },
+  hero: { paddingTop: 12, paddingHorizontal: 2 },
+  heroSub: { fontFamily: fonts.bodySemi, fontSize: 15 },
+  headlineCard: { padding: 20, gap: 10 },
+  hint: { fontFamily: fonts.bodyHeavy, fontSize: 10, letterSpacing: 1.2, textAlign: 'center', marginTop: 4 },
+  skelRow: { flexDirection: 'row', justifyContent: 'space-between' },
 });

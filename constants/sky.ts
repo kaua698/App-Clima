@@ -29,6 +29,13 @@ export const SKY_GRADIENTS: Record<ConditionKind, [string, string, string, strin
   snow: ['#A9C2DC', '#CCDCEC', '#E9F0F7', '#FBFCFE'],
 };
 
+// Véu escuro de noite e na tempestade: fica escuro até embaixo para o texto branco
+// sobre o céu continuar legível em qualquer altura da tela
+export const DARK_VEIL: { colors: [string, string, string, string]; locations: [number, number, number, number] } = {
+  colors: ['#0E2246', '#22427A', 'rgba(34,60,104,0.78)', 'rgba(20,40,78,0.7)'],
+  locations: [0, 0.36, 0.7, 1],
+};
+
 // Paradas dos gradientes (fração da altura)
 export const SKY_STOPS: [number, number, number, number] = [0, 0.4, 0.74, 1];
 
